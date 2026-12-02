@@ -45,7 +45,7 @@
   "scripts": {
     "version:stamp": "node scripts/stamp-version.mjs",
     "build": "tsc",
-    "lint": "eslint src",
+    "lint": "eslint src eslint.config.js",
     "precommit": "npm run build",
     "prepublishOnly": "npm run build && npm test",
     "watch": "tsc --watch",

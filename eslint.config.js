@@ -1,3 +1,4 @@
+import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 /**
@@ -7,16 +8,20 @@ import tseslint from "typescript-eslint";
  * only the editor shows the strikethrough. This gate is what puts that signal in
  * CI. Add rules one at a time; a broad preset would fail on pre-existing code.
  *
- * Scope is `src` only: test and eval files import without `.js` extensions
- * (ts-jest resolves them), which leaves those imports unresolved to the parser,
- * so a type-aware rule could not reliably see a deprecation there.
+ * Scope is `src`, plus this file — it sits outside the build tsconfig, so it is
+ * reached through `allowDefaultProject`. Test and eval files are out of scope:
+ * they rely on ts-jest to resolve extensionless imports, which leaves those
+ * imports unresolved to the parser, so a type-aware rule could not reliably see
+ * a deprecation there.
  */
-export default tseslint.config({
-  files: ["src/**/*.ts"],
+export default defineConfig({
+  files: ["src/**/*.ts", "eslint.config.js"],
   languageOptions: {
     parser: tseslint.parser,
     parserOptions: {
-      project: ["./tsconfig.json"],
+      projectService: {
+        allowDefaultProject: ["eslint.config.js"],
+      },
       tsconfigRootDir: import.meta.dirname,
     },
   },
