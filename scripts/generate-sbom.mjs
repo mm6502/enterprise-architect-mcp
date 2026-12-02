@@ -14,9 +14,20 @@
 //    creationInfo.created a timestamp. The file is generated at release time and
 //    not committed, so nothing depends on that, but it is why a "regenerate and
 //    diff" check cannot be used.
+//
+// 3. It emits one record per path in the lockfile but names each one by
+//    name@version, so a package vendored at several nested paths repeats under a
+//    single SPDXID — which SPDX 2.3 forbids. npm 10 (used by the release
+//    workflows) does this; npm 11 deduplicates first, so the defect only appears
+//    in CI and never in a local run. collapseDuplicateSpdxIds removes it.
 import { execSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createRequire } from "node:module";
+
+const { collapseDuplicateSpdxIds, duplicateSpdxIds } = createRequire(import.meta.url)(
+  "./sbom-collapse.cjs",
+);
 
 const cwd = process.cwd();
 
@@ -119,9 +130,27 @@ sbom.relationships = (sbom.relationships ?? []).filter((relation) => {
   return from && to;
 });
 
+// npm repeats a package once per path in the lockfile but names every repeat by
+// name@version, so the document can carry one SPDXID several times. Collapse the
+// repeats — they describe the same artifact — and refuse to collapse records that
+// disagree on anything but their path.
+let collapsedCount = 0;
+try {
+  const collapsed = collapseDuplicateSpdxIds(sbom.packages);
+  collapsedCount = sbom.packages.length - collapsed.length;
+  sbom.packages = collapsed;
+} catch (error) {
+  fail(error.message);
+}
+
+const duplicateIds = duplicateSpdxIds(sbom.packages);
+if (duplicateIds.length > 0) {
+  fail(`the SBOM repeats ${duplicateIds.join(", ")} — SPDX requires unique identifiers`);
+}
+
 // Every production dependency must have survived, and nothing dev-only may have.
 // Both are checked rather than assumed: this is the property the file exists for.
-const orphans = [...production].filter((key) => !kept.some((entry) => {
+const orphans = [...production].filter((key) => !sbom.packages.some((entry) => {
   return entry.versionInfo ? `${entry.name}@${entry.versionInfo}` === key : false;
 }));
 if (orphans.length > 0) {
@@ -129,7 +158,7 @@ if (orphans.length > 0) {
 }
 
 const devOnly = devOnlyIdentities();
-const leaked = kept
+const leaked = sbom.packages
   .filter((entry) => !rootIds.has(entry.SPDXID))
   .map((entry) => `${entry.name}@${entry.versionInfo}`)
   // A production copy of the same identity is legitimate: only reject an entry
@@ -162,6 +191,8 @@ for (const spdxId of rootIds) {
 const outFile = join(cwd, "sbom.spdx.json");
 writeFileSync(outFile, `${JSON.stringify(sbom, null, 2)}\n`);
 
+const collapsedNote = collapsedCount > 0 ? `, ${collapsedCount} repeated record(s) collapsed` : "";
 console.log(
-  `generate-sbom: wrote ${outFile} — ${kept.length} packages (${droppedBytes} development entries pruned)`,
+  `generate-sbom: wrote ${outFile} — ${sbom.packages.length} packages ` +
+    `(${droppedBytes} development entries pruned${collapsedNote})`,
 );
