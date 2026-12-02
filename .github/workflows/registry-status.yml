@@ -33,7 +33,6 @@ permissions:
 
 env:
   REGISTRY_SERVER_NAME: io.github.mm6502/enterprise-architect-mcp
-  REGISTRY_SEARCH_TERM: enterprise-architect-mcp
   MCP_PUBLISHER_VERSION: v1.8.1
   MCP_PUBLISHER_SHA256: a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc
 
@@ -71,18 +70,46 @@ jobs:
           fi
           ./mcp-publisher "${args[@]}" "$REGISTRY_SERVER_NAME" "$VERSION"
 
-      # Read the registry back rather than trusting the exit code: the point of
-      # this run is the state of a remote entry, so that is what gets reported.
+      # Reads back the exact entry rather than searching for it. The list endpoint
+      # is paginated (30 by default) and matches a search term, so a version past
+      # the first page — or a different server matching the same term — would leave
+      # this step printing nothing while jq still exited 0. An assertion that can
+      # pass without checking anything is worse than no assertion.
       - name: Confirm the new state
         env:
           VERSION: ${{ inputs.version }}
+          NEW_STATUS: ${{ inputs.status }}
         run: |
           set -euo pipefail
-          curl -sS \
-            "https://registry.modelcontextprotocol.io/v0/servers?search=${REGISTRY_SEARCH_TERM}&include_deleted=true" \
-            | jq -r --arg v "$VERSION" '
-                .servers[]
-                | select((.server // .).version == $v)
-                | ._meta["io.modelcontextprotocol.registry/official"]
-                | "registry reports \($v) as \(.status) (isLatest=\(.isLatest | tostring))"
-              '
+          # The server name is a fixed constant holding one slash; no encoder needed.
+          encoded_name="${REGISTRY_SERVER_NAME//\//%2F}"
+          url="https://registry.modelcontextprotocol.io/v0/servers/${encoded_name}/versions/${VERSION}?include_deleted=true"
+
+          code=$(curl -sS -o response.json -w '%{http_code}' "$url")
+
+          if [ "$code" = "404" ]; then
+            # The registry may stop serving an entry once it is withdrawn. That is
+            # the requested outcome for status=deleted, and a failure for anything
+            # else, so the branch depends on what was asked for.
+            if [ "$NEW_STATUS" = "deleted" ]; then
+              echo "registry no longer serves $VERSION — consistent with status=deleted"
+              exit 0
+            fi
+            echo "::error::registry does not serve $VERSION, but $NEW_STATUS was requested"
+            exit 1
+          fi
+
+          if [ "$code" != "200" ]; then
+            echo "::error::registry returned HTTP $code for $VERSION"
+            cat response.json
+            exit 1
+          fi
+
+          actual=$(jq -r '._meta["io.modelcontextprotocol.registry/official"].status' response.json)
+          is_latest=$(jq -r '._meta["io.modelcontextprotocol.registry/official"].isLatest' response.json)
+          echo "registry reports $VERSION as $actual (isLatest=$is_latest)"
+
+          if [ "$actual" != "$NEW_STATUS" ]; then
+            echo "::error::expected $VERSION to be $NEW_STATUS, but the registry reports $actual"
+            exit 1
+          fi

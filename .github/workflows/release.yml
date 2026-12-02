@@ -268,20 +268,29 @@ jobs:
           git push origin HEAD:main
           git push origin "v$VERSION"
 
-      # After the push, because a release needs the tag to exist on the remote.
-      # Idempotent, so a resumed run finds the release already there and succeeds
-      # instead of failing on its last step. Releases used to be created by hand,
-      # which is why v3.1.0 and v3.1.1 both ended up with a tag and no page.
+  # A job of its own so it can be retried alone. Creating the release after the
+  # push is unavoidable — a release needs the tag to exist on the remote — but the
+  # Guard rejects a run whose tag already exists, including under resume_after_npm,
+  # so anything in the publish job that fails after the push is unrecoverable.
+  # As a separate job, "Re-run failed jobs" retries only this step.
+  gh-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # Idempotent: a retry finds the release it already created and succeeds
+      # rather than failing again on the same step.
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view "v$VERSION" >/dev/null 2>&1; then
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "release v$VERSION already exists — leaving it unchanged"
             exit 0
           fi
-          args=(release create "v$VERSION" --title "v$VERSION" --generate-notes --verify-tag)
+          args=(release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --title "v$VERSION" --generate-notes --verify-tag)
           # A pre-release must not take the "Latest" marker from a stable version.
           if [[ "$VERSION" == *-* ]]; then
             args+=(--prerelease)
