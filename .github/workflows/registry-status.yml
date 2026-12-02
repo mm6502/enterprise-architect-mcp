@@ -1,0 +1,88 @@
+name: Registry Status
+
+# Changes the lifecycle status of one published version in the MCP registry.
+#
+# The registry is a catalogue separate from npm. Withdrawing a version from npm
+# leaves its registry entry behind, still advertised as installable — which is
+# what happened to 3.1.0, whose entry pointed at an npm version that no longer
+# existed. This workflow is the only way to correct that, and it needs no npm
+# token: the registry authenticates the run through GitHub OIDC.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to update, without the leading v (e.g. 3.1.0)"
+        required: true
+        type: string
+      status:
+        description: "New lifecycle status"
+        required: true
+        type: choice
+        default: deleted
+        options:
+          - deleted
+          - deprecated
+          - active
+      message:
+        description: "Why the status changed — clients that surface the entry show this"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY_SERVER_NAME: io.github.mm6502/enterprise-architect-mcp
+  REGISTRY_SEARCH_TERM: enterprise-architect-mcp
+  MCP_PUBLISHER_VERSION: v1.8.1
+  MCP_PUBLISHER_SHA256: a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    # The same environment the publish job uses. It is the configuration the
+    # registry already accepts, and its branch policy pins this to main.
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Fetch mcp-publisher
+        run: |
+          set -euo pipefail
+          curl -sSL -o mcp-publisher.tar.gz \
+            "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz"
+          echo "${MCP_PUBLISHER_SHA256}  mcp-publisher.tar.gz" | sha256sum -c -
+          tar xzf mcp-publisher.tar.gz mcp-publisher
+
+      - name: Authenticate to the registry
+        run: ./mcp-publisher login github-oidc
+
+      - name: Update the version status
+        env:
+          VERSION: ${{ inputs.version }}
+          NEW_STATUS: ${{ inputs.status }}
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          set -euo pipefail
+          args=(status --status "$NEW_STATUS")
+          if [[ -n "$MESSAGE" ]]; then
+            args+=(--message "$MESSAGE")
+          fi
+          ./mcp-publisher "${args[@]}" "$REGISTRY_SERVER_NAME" "$VERSION"
+
+      # Read the registry back rather than trusting the exit code: the point of
+      # this run is the state of a remote entry, so that is what gets reported.
+      - name: Confirm the new state
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          curl -sS \
+            "https://registry.modelcontextprotocol.io/v0/servers?search=${REGISTRY_SEARCH_TERM}&include_deleted=true" \
+            | jq -r --arg v "$VERSION" '
+                .servers[]
+                | select((.server // .).version == $v)
+                | ._meta["io.modelcontextprotocol.registry/official"]
+                | "registry reports \($v) as \(.status) (isLatest=\(.isLatest | tostring))"
+              '

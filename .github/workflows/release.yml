@@ -267,3 +267,23 @@ jobs:
           set -euo pipefail
           git push origin HEAD:main
           git push origin "v$VERSION"
+
+      # After the push, because a release needs the tag to exist on the remote.
+      # Idempotent, so a resumed run finds the release already there and succeeds
+      # instead of failing on its last step. Releases used to be created by hand,
+      # which is why v3.1.0 and v3.1.1 both ended up with a tag and no page.
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "release v$VERSION already exists — leaving it unchanged"
+            exit 0
+          fi
+          args=(release create "v$VERSION" --title "v$VERSION" --generate-notes --verify-tag)
+          # A pre-release must not take the "Latest" marker from a stable version.
+          if [[ "$VERSION" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+          gh "${args[@]}"
