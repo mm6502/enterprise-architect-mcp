@@ -74,15 +74,27 @@ function productionDependencies() {
   return keys;
 }
 
-/** Package names the lockfile marks dev-only, used to prove the prune kept none. */
-function devOnlyNames() {
+/**
+ * `name@version` identities the lockfile marks dev-only, used to prove the prune
+ * kept none.
+ *
+ * Identity, not name: one name can be installed at two versions, one dev-only and
+ * one in production (dev `ajv@6` hoisted beside a production `ajv@8` nested under
+ * its parent). Comparing names alone would reject the production copy and block
+ * the release. The name comes from the segment after the last `node_modules/`, so
+ * a nested path yields `ajv`, not `<parent>/node_modules/ajv`.
+ */
+function devOnlyIdentities() {
   const lock = JSON.parse(readFileSync(join(cwd, "package-lock.json"), "utf8"));
-  const names = new Set();
+  const identities = new Set();
+  const marker = "node_modules/";
   for (const [path, entry] of Object.entries(lock.packages ?? {})) {
-    if (!path.startsWith("node_modules/")) continue;
-    if (entry.dev === true) names.add(entry.name ?? path.slice("node_modules/".length));
+    if (!path.startsWith(marker)) continue;
+    if (entry.dev !== true) continue;
+    const name = entry.name ?? path.slice(path.lastIndexOf(marker) + marker.length);
+    identities.add(`${name}@${entry.version}`);
   }
-  return names;
+  return identities;
 }
 
 const production = productionDependencies();
@@ -116,10 +128,13 @@ if (orphans.length > 0) {
   fail(`${orphans.length} production dependency(ies) had no SBOM entry: ${orphans.join(", ")}`);
 }
 
-const devOnly = devOnlyNames();
+const devOnly = devOnlyIdentities();
 const leaked = kept
-  .filter((entry) => !rootIds.has(entry.SPDXID) && devOnly.has(entry.name))
-  .map((entry) => `${entry.name}@${entry.versionInfo}`);
+  .filter((entry) => !rootIds.has(entry.SPDXID))
+  .map((entry) => `${entry.name}@${entry.versionInfo}`)
+  // A production copy of the same identity is legitimate: only reject an entry
+  // that is dev-only and not also reachable in production.
+  .filter((identity) => devOnly.has(identity) && !production.has(identity));
 if (leaked.length > 0) {
   fail(`development dependencies leaked into the SBOM: ${leaked.join(", ")}`);
 }
