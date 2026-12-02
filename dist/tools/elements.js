@@ -6,9 +6,13 @@ import { breakdownApplies, buildBreakdown, buildContinuation, isTruncated, limit
 const MAX_INLINE_ITEMS = 50;
 const formatMultiplicity = (a) => a.LowerBound && a.UpperBound ? `${a.LowerBound}..${a.UpperBound}` : undefined;
 export function configureElementTools(server, model) {
-    server.tool("ea_get_element", "Get full details of an Enterprise Architect element by its ID, including its `Note`, `attributes`, `operations`, the `diagrams` it appears on, and its `constraints`. Attribute multiplicity supports a requiredness inference only when the element uses multiplicities contrastively; read `_meta.attributes.multiplicityIsUniform` before making that inference — when it is true the element's attributes carry no multiplicity contrast, so a value like 1..1 is not evidence of requiredness. Attributes and operations are capped inline: `attributesTruncated`/`operationsTruncated` say whether the returned list is partial, and `attributesTotal`/`operationsTotal` give the full counts, so never infer a count from the inline list alone.", {
-        elementId: z.coerce.number().describe("The Object_ID of the element to retrieve"),
-    }, READ_ONLY, async ({ elementId }) => {
+    server.registerTool("ea_get_element", {
+        description: "Get full details of an Enterprise Architect element by its ID, including its `Note`, `attributes`, `operations`, the `diagrams` it appears on, and its `constraints`. Attribute multiplicity supports a requiredness inference only when the element uses multiplicities contrastively; read `_meta.attributes.multiplicityIsUniform` before making that inference — when it is true the element's attributes carry no multiplicity contrast, so a value like 1..1 is not evidence of requiredness. Attributes and operations are capped inline: `attributesTruncated`/`operationsTruncated` say whether the returned list is partial, and `attributesTotal`/`operationsTotal` give the full counts, so never infer a count from the inline list alone.",
+        inputSchema: {
+            elementId: z.coerce.number().describe("The Object_ID of the element to retrieve"),
+        },
+        annotations: READ_ONLY,
+    }, async ({ elementId }) => {
         const db = await model.database();
         try {
             const element = db.prepare(`
@@ -132,15 +136,19 @@ export function configureElementTools(server, model) {
             };
         }
     });
-    server.tool("ea_list_elements", "List elements within a package, optionally filtered by object type. `elements` is a lightweight list (ID, type, name, alias, stereotype), grouped by element type and then ordered by the model's internal identity. That order is stable but artificial \u2014 neither alphabetical nor the analyst's tree order \u2014 so adjacency carries no meaning. Walk a large package with `offset` rather than a larger `limit`; while rows remain, `continuation` names the next call. When far more elements match than one window can hold, `breakdown` reports how many each type holds, so the next call can narrow by `objectType` instead of paging.", {
-        packageId: z.coerce.number().describe("The Package_ID to list elements from"),
-        objectType: z
-            .string()
-            .optional()
-            .describe("Filter by object type (e.g., Class, UseCase, Activity, Screen)"),
-        limit: limitParam(50),
-        offset: offsetParam,
-    }, READ_ONLY, async ({ packageId, objectType, limit, offset }) => {
+    server.registerTool("ea_list_elements", {
+        description: "List elements within a package, optionally filtered by object type. `elements` is a lightweight list (ID, type, name, alias, stereotype), grouped by element type and then ordered by the model's internal identity. That order is stable but artificial \u2014 neither alphabetical nor the analyst's tree order \u2014 so adjacency carries no meaning. Walk a large package with `offset` rather than a larger `limit`; while rows remain, `continuation` names the next call. When far more elements match than one window can hold, `breakdown` reports how many each type holds, so the next call can narrow by `objectType` instead of paging.",
+        inputSchema: {
+            packageId: z.coerce.number().describe("The Package_ID to list elements from"),
+            objectType: z
+                .string()
+                .optional()
+                .describe("Filter by object type (e.g., Class, UseCase, Activity, Screen)"),
+            limit: limitParam(50),
+            offset: offsetParam,
+        },
+        annotations: READ_ONLY,
+    }, async ({ packageId, objectType, limit, offset }) => {
         const db = await model.database();
         try {
             // Verify package exists

@@ -54,13 +54,15 @@ function parseFeatureLinks(db: Database, styleEx: string | null) {
 }
 
 export function configureDiagramTools(server: McpServer, model: ModelAccess): void {
-  server.tool(
+  server.registerTool(
     "ea_get_diagram_elements",
-    "Get all elements and connectors placed on a specific diagram: the `diagram` itself, plus `elements` and `connectors`. `elements` already includes free-text `Note` diagram objects, which often carry a legend or abbreviation definitions an agent would otherwise miss. Connectors include feature-link resolution showing which attribute or operation each end attaches to. The connector list is the union of explicit t_diagramlinks rows and implied connectors (both ends on the diagram).",
     {
-      diagramId: z.coerce.number().describe("The Diagram_ID to get elements for"),
+      description: "Get all elements and connectors placed on a specific diagram: the `diagram` itself, plus `elements` and `connectors`. `elements` already includes free-text `Note` diagram objects, which often carry a legend or abbreviation definitions an agent would otherwise miss. Connectors include feature-link resolution showing which attribute or operation each end attaches to. The connector list is the union of explicit t_diagramlinks rows and implied connectors (both ends on the diagram).",
+            inputSchema: {
+              diagramId: z.coerce.number().describe("The Diagram_ID to get elements for"),
+            },
+            annotations: READ_ONLY,
     },
-    READ_ONLY,
     async ({ diagramId }) => {
       const db = await model.database();
       try {
@@ -170,17 +172,19 @@ export function configureDiagramTools(server: McpServer, model: ModelAccess): vo
   );
 
   // R7: List and search diagrams
-  server.tool(
+  server.registerTool(
     "ea_list_diagrams",
-    "List diagrams in the model, optionally filtered by package, diagram type, and/or name substring. Each entry in `results` carries `diagramId`, `name`, `type`, `packagePath`, and `eaGuid`. Diagrams are ordered by the model's internal identity \u2014 stable but artificial, neither alphabetical nor the analyst's tree order \u2014 so adjacency carries no meaning. Walk a large result set with `offset` rather than a larger `limit`; while rows remain, `continuation` names the next call. When far more diagrams match than one window can hold, `breakdown` reports how many each type holds, so the next call can narrow by `diagramType` instead of paging.",
     {
-      packageId: z.coerce.number().optional().describe("Filter to diagrams in this package"),
-      diagramType: z.string().optional().describe("Filter by diagram type (e.g., Logical, Use Case, Sequence, Activity, Component)"),
-      nameContains: z.string().optional().describe("Filter to diagrams whose name contains this substring (case- and diacritic-insensitive across European Latin alphabets)"),
-      limit: limitParam(50),
-      offset: offsetParam,
+      description: "List diagrams in the model, optionally filtered by package, diagram type, and/or name substring. Each entry in `results` carries `diagramId`, `name`, `type`, `packagePath`, and `eaGuid`. Diagrams are ordered by the model's internal identity \u2014 stable but artificial, neither alphabetical nor the analyst's tree order \u2014 so adjacency carries no meaning. Walk a large result set with `offset` rather than a larger `limit`; while rows remain, `continuation` names the next call. When far more diagrams match than one window can hold, `breakdown` reports how many each type holds, so the next call can narrow by `diagramType` instead of paging.",
+            inputSchema: {
+              packageId: z.coerce.number().optional().describe("Filter to diagrams in this package"),
+              diagramType: z.string().optional().describe("Filter by diagram type (e.g., Logical, Use Case, Sequence, Activity, Component)"),
+              nameContains: z.string().optional().describe("Filter to diagrams whose name contains this substring (case- and diacritic-insensitive across European Latin alphabets)"),
+              limit: limitParam(50),
+              offset: offsetParam,
+            },
+            annotations: READ_ONLY,
     },
-    READ_ONLY,
     async ({ packageId, diagramType, nameContains, limit, offset }) => {
       const db = await model.database();
       try {

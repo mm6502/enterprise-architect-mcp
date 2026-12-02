@@ -193,6 +193,13 @@ Two fields exist to stop an inexact answer from being read as a confirmed one:
 Matching is locale-independent — search folds case and diacritics across European Latin alphabets,
 so `Straße`, `Łódź` and `Győr` are found however they are typed or entity-encoded.
 
+Matching is also sub-string based, not linguistic. A term matches wherever its exact character
+sequence occurs in the folded text: there is no stemming or lemmatization, so search a word root
+(`zmluv` reaches `zmluva`, `zmluvy`, `zmluvou`) rather than an inflected form. There are no
+wildcards — `*`, `?` and `%` are matched literally and normally return nothing. And because matching
+is not word-boundary aware, a short term also hits inside longer words (`VAT` matches `private`), so
+a hit on a short acronym is worth confirming against the element itself.
+
 The enumeration tools — `ea_search`, `ea_list_elements`, `ea_list_diagrams` — do not order by name
 at all. They order by the model's internal identity: stable and repeatable, but artificial, so
 nothing should be read into which row follows which. That is a deliberate trade. Alphabetical

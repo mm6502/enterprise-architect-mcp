@@ -34,17 +34,21 @@
   "engines": {
     "node": ">=22.0.0"
   },
+  "packageManager": "npm@11.19.1",
   "bin": {
     "mcp-server-ea": "dist/index.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "sbom.spdx.json"
   ],
   "scripts": {
     "version:stamp": "node scripts/stamp-version.mjs",
     "build": "tsc",
+    "lint": "eslint src eslint.config.js",
+    "sbom:generate": "node scripts/generate-sbom.mjs",
     "precommit": "npm run build",
-    "prepublishOnly": "npm run build && npm test",
+    "prepublishOnly": "npm run build && npm test && npm run sbom:generate",
     "watch": "tsc --watch",
     "test": "jest",
     "eval:run": "tsx eval/runner.ts",
@@ -61,10 +65,12 @@
     "@types/jest": "^29.5.14",
     "@types/node": "^22.15.31",
     "@types/yargs": "^17.0.33",
+    "eslint": "^10.16.0",
     "jest": "^29.7.0",
     "shx": "^0.3.4",
     "ts-jest": "^29.3.4",
     "tsx": "^4.23.12",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.74.0"
   }
 }

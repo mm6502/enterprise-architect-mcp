@@ -1,0 +1,54 @@
+# Contributing
+
+Thanks for taking a look. This is a small, single-maintainer project, so the
+most useful contributions are clear bug reports and focused pull requests.
+
+## Development setup
+
+Requires Node.js 22 or newer — the server uses the built-in `node:sqlite`
+module.
+
+```bash
+npm ci
+npm run build
+npm test
+```
+
+`npm run eval:run` runs the evaluation fixture used by CI; `npm run watch`
+recompiles in the background during development.
+
+## The compiled output is committed
+
+`dist/` is checked in on purpose: `npx` runs the published package straight
+from it. After changing anything under `src/`, rebuild and commit the
+regenerated output with your change:
+
+```bash
+npm run build
+git add dist
+```
+
+CI fails when `dist/` no longer matches `src/`, so a source change without its
+rebuilt output will not pass.
+
+## Tests
+
+Tests live in `test/` and run with Jest:
+
+```bash
+npm test
+```
+
+Add or update a test alongside any behavior change. Prefer driving the behavior
+through its real entry point over asserting on internals.
+
+## Pull requests
+
+- Keep a pull request to one concern, and describe the behavior it changes.
+- Run `npm run build` and `npm test` before opening it.
+- Do not edit `src/version.ts` by hand — it is stamped by the release workflow.
+
+## Reporting security issues
+
+Please do not open a public issue for a vulnerability. See
+[SECURITY.md](SECURITY.md) for the private reporting route.

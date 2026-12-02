@@ -69,21 +69,23 @@ function parseFeatureLinks(db: Database, styleEx: string | null) {
 }
 
 export function configureConnectorTools(server: McpServer, model: ModelAccess): void {
-  server.tool(
+  server.registerTool(
     "ea_get_connectors",
-    "Get all relationships (connectors) for a given element. `connectors` lists what the element is connected to and how (Realisation, Dependency, Association, etc.), each entry naming its `source` and `dest` ends. For Generalization connectors, `source` is always the specific (child) type and `dest` the general (parent) type \u2014 each end also carries a `role` making this explicit without needing to reason about direction. Filter by `connectorType` and `direction` to list an element's direct children (incoming Generalization) or direct parent(s) (outgoing Generalization) without a diagram. Feature links show which specific attribute or operation each end attaches to.",
     {
-      elementId: z.coerce.number().describe("The Object_ID of the element to get connectors for"),
-      connectorType: z
-        .string()
-        .optional()
-        .describe("Filter by connector type (e.g., Realisation, Dependency, Association, InformationFlow, Generalization)"),
-      direction: z
-        .enum(["both", "outgoing", "incoming"])
-        .default("both")
-        .describe("Filter direction: outgoing (element is source), incoming (element is target), or both"),
+      description: "Get all relationships (connectors) for a given element. `connectors` lists what the element is connected to and how (Realisation, Dependency, Association, etc.), each entry naming its `source` and `dest` ends. For Generalization connectors, `source` is always the specific (child) type and `dest` the general (parent) type \u2014 each end also carries a `role` making this explicit without needing to reason about direction. Filter by `connectorType` and `direction` to list an element's direct children (incoming Generalization) or direct parent(s) (outgoing Generalization) without a diagram. Feature links show which specific attribute or operation each end attaches to.",
+            inputSchema: {
+              elementId: z.coerce.number().describe("The Object_ID of the element to get connectors for"),
+              connectorType: z
+                .string()
+                .optional()
+                .describe("Filter by connector type (e.g., Realisation, Dependency, Association, InformationFlow, Generalization)"),
+              direction: z
+                .enum(["both", "outgoing", "incoming"])
+                .default("both")
+                .describe("Filter direction: outgoing (element is source), incoming (element is target), or both"),
+            },
+            annotations: READ_ONLY,
     },
-    READ_ONLY,
     async ({ elementId, connectorType, direction }) => {
       const db = await model.database();
       try {

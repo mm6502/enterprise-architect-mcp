@@ -29,5 +29,11 @@ eval/results.json
 eval/agent-results.json
 .agent-runner-mcp-config.json
 
+# Generated at release time by scripts/generate-sbom.mjs and shipped inside the
+# published tarball. Never committed: npm sbom output carries a random UUID and a
+# timestamp, so a committed copy would have to be regenerated on every dependency
+# change and could never be compared byte-for-byte.
+sbom.spdx.json
+
 # Scratch state for one-off eval/agent-campaign.ts runs
 .campaign-tmp/
