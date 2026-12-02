@@ -38,7 +38,8 @@
     "mcp-server-ea": "dist/index.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "sbom.spdx.json"
   ],
   "scripts": {
     "version:stamp": "node scripts/stamp-version.mjs",
