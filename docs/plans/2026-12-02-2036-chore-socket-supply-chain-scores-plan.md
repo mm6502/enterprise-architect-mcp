@@ -12,9 +12,9 @@ execution: code
 ## Goal Capsule
 
 - **Objective:** Raise the Socket.dev Supply Chain Security (77) and Maintenance (89) scores through repo-level packaging, governance, and automation signals, without changing runtime code or dependencies and without monetization or added maintainers.
-- **Means:** Ship an SPDX SBOM on every release; add a security policy, dependency-update automation, and governance files; pin the package-manager version; and complete a one-time manual Socket GitHub App install.
-- **Authority:** session-settled — no `funding` field (user chose not to monetize); no second maintainer (user chose to keep it personal).
-- **Stop conditions:** U1–U5 land with CI green, and the manual Socket install (U6) is confirmed as scanning the repo.
+- **Means:** Ship an SPDX SBOM on every release; add a security policy, dependency-update automation, and governance files; pin the package-manager version.
+- **Authority:** session-settled — no `funding` field (user chose not to monetize); no second maintainer (user chose to keep it personal); the Socket GitHub App is out of scope (it requires a GitHub organization, which would force a repo transfer and a new MCP registry identity).
+- **Stop conditions:** U1–U5 land with CI green.
 
 ---
 
@@ -22,7 +22,7 @@ execution: code
 
 ### Summary
 
-The plan targets repo-level changes that raise Socket's Supply Chain Security and Maintenance scores: an SBOM on release, a security policy, automated dependency updates, governance files, and a pinned package manager; a documented manual Socket GitHub App install completes the supply-chain side.
+The plan targets repo-level changes that raise Socket's Supply Chain Security and Maintenance scores: an SBOM on release, a security policy, automated dependency updates, governance files, and a pinned package manager.
 
 ### Problem Frame
 
@@ -35,7 +35,6 @@ The package already has SLSA provenance and publish attestations, no dependency 
 - R1. Every published npm release carries a generated SPDX SBOM alongside its existing provenance.
 - R2. The repo exposes a security-reporting policy.
 - R3. Dependency updates are automated by a scheduled bot.
-- R4. The repo is protected by a Socket GitHub App scan.
 
 **Maintenance**
 
@@ -53,6 +52,7 @@ The package already has SLSA provenance and publish attestations, no dependency 
 ### Scope Boundaries
 
 - **Outside scope (session-settled):** a `funding` field (not monetizing); a second maintainer (kept personal); any change to runtime code, `src/`, or dependencies.
+- **Outside scope (discovered during execution):** the Socket GitHub App. It installs only on a GitHub **organization**, so a personal-account repo cannot use it without a transfer — which would change the repository URL, break the npm provenance `repository` match, and require a new MCP registry identity (`io.github.mm6502/...` cannot be migrated). The app does not affect the two scores this plan targets, so the cost is not justified.
 
 ---
 
@@ -134,16 +134,6 @@ The package already has SLSA provenance and publish attestations, no dependency 
 - **Approach:** Add a `packageManager` field pinned to npm@11.19.1, matching the release workflow.
 - **Test expectation:** none — metadata only; CI still runs `npm ci` unchanged.
 
-### U6. Install the Socket GitHub App (manual)
-
-- **Goal:** Connect Socket's continuous scanning to the repo.
-- **Requirements:** R4
-- **Dependencies:** none
-- **Files:** none — manual GitHub account action
-- **Approach:** The user opens the Socket install page (from the package page or GitHub Marketplace) and authorizes it for `mm6502/enterprise-architect-mcp`. This OAuth step cannot be performed by the implementer.
-- **Test expectation:** none — manual account action.
-- **Verification:** the app appears under repo Settings → GitHub Apps, and a test PR triggers a Socket scan.
-
 ---
 
 ## Verification Contract
@@ -154,7 +144,6 @@ The package already has SLSA provenance and publish attestations, no dependency 
 | SBOM ships | `npm pack --dry-run` lists `sbom.spdx.json` | U1 |
 | Governance files present | `git ls-files` shows `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.github/CODEOWNERS`, `.github/dependabot.yml` | U2, U3, U4 |
 | Dependabot active | Settings → Code security shows Dependabot enabled; weekly scan scheduled | U3 |
-| Socket installed | Settings → GitHub Apps lists Socket; a test PR triggers a scan | U6 |
 
 ---
 
@@ -163,5 +152,4 @@ The package already has SLSA provenance and publish attestations, no dependency 
 - CI is green on main after U1–U5.
 - The five governance/automation files, `sbom.spdx.json`, and the `packageManager` field are committed.
 - Dependabot is enabled and its weekly scan is scheduled.
-- The Socket GitHub App is installed and scanning.
 - No abandoned experimental code remains — this work adds no experimental code.
