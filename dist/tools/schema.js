@@ -4,12 +4,16 @@ import { z } from "zod";
 import { statSync } from "node:fs";
 import { packageVersion } from "../version.js";
 export function configureSchemaTools(server, model) {
-    server.tool("ea_get_schema", "List the model's database tables in `tables`, or pass a `tableName` to get that table's `columns` and `indexes` instead. That form echoes the `table` name and adds `rowidAlias` — the INTEGER PRIMARY KEY aliasing SQLite's rowid, so the fastest lookup path, or null when the table has none — with `rowidNote` saying which case applies. Use this to discover what data the model holds beyond what the typed ea_* tools return. See ea_get_model_info for the export's identity.", {
-        tableName: z
-            .string()
-            .optional()
-            .describe("Table name to inspect. Omit to list all tables with row counts."),
-    }, READ_ONLY, async ({ tableName }) => {
+    server.registerTool("ea_get_schema", {
+        description: "List the model's database tables in `tables`, or pass a `tableName` to get that table's `columns` and `indexes` instead. That form echoes the `table` name and adds `rowidAlias` — the INTEGER PRIMARY KEY aliasing SQLite's rowid, so the fastest lookup path, or null when the table has none — with `rowidNote` saying which case applies. Use this to discover what data the model holds beyond what the typed ea_* tools return. See ea_get_model_info for the export's identity.",
+        inputSchema: {
+            tableName: z
+                .string()
+                .optional()
+                .describe("Table name to inspect. Omit to list all tables with row counts."),
+        },
+        annotations: READ_ONLY,
+    }, async ({ tableName }) => {
         const db = await model.database();
         try {
             if (!tableName) {
@@ -99,7 +103,11 @@ export function configureSchemaTools(server, model) {
             };
         }
     });
-    server.tool("ea_get_model_info", "Report which .qea export file the server has open: `fileName` is the citable identity, alongside `fileSizeBytes`, `lastModified`, and the `serverVersion` that produced the answer. The full local path is also returned as `resolvedPath`, with `resolvedPathNote` explaining why it is environment detail rather than something to cite. `configuration` says where that path came from — `source` in words, `sourceId` as one of argument/environment/dotenv/remembered/prompt, and the `configured` value behind it — plus any `skipped` settings, each with the `reason` it could not be opened, and `shadowed` ones a higher-priority source outranked; `configurationNote` says how much of that is safe to repeat.", {}, READ_ONLY, async () => {
+    server.registerTool("ea_get_model_info", {
+        description: "Report which .qea export file the server has open: `fileName` is the citable identity, alongside `fileSizeBytes`, `lastModified`, and the `serverVersion` that produced the answer. The full local path is also returned as `resolvedPath`, with `resolvedPathNote` explaining why it is environment detail rather than something to cite. `configuration` says where that path came from — `source` in words, `sourceId` as one of argument/environment/dotenv/remembered/prompt, and the `configured` value behind it — plus any `skipped` settings, each with the `reason` it could not be opened, and `shadowed` ones a higher-priority source outranked; `configurationNote` says how much of that is safe to repeat.",
+        inputSchema: {},
+        annotations: READ_ONLY,
+    }, async () => {
         const db = await model.database();
         try {
             const location = db.location();

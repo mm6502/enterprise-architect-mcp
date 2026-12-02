@@ -136,17 +136,19 @@ function resolveByName(db: Database, name: string, kind?: string): ResolveCandid
 }
 
 export function configureResolveTools(server: McpServer, model: ModelAccess): void {
-  server.tool(
+  server.registerTool(
     "ea_resolve",
-    "Resolve an analyst reference (braced GUID or plain name) to model candidates: the input is echoed as `reference` and the hits are in `candidates`. A braced GUID is matched exactly. A plain name is matched against the full name first; only if nothing matches exactly is the reference retried as a name prefix, which resolves analyst codes like UC_ABC_2079 or OA_ABC_2280 to elements named 'CODE: description'. An exact hit is returned alone and is never diluted by prefix hits. Each candidate reports its `type` (element, diagram, package), `id`, `name`, `fullPackagePath`, `eaGuid`, and a `match` field that is always present with value \"guid\", \"exact\", or \"prefix\" — a \"prefix\" candidate is an inexact match and must not be treated as a confirmed identity. Use the optional `kind` filter to narrow results.",
     {
-      reference: z.string().describe("The reference to resolve: a braced GUID like {ABC-123} or a plain name"),
-      kind: z
-        .enum(["element", "diagram", "package"])
-        .optional()
-        .describe("Filter candidates to a specific kind"),
+      description: "Resolve an analyst reference (braced GUID or plain name) to model candidates: the input is echoed as `reference` and the hits are in `candidates`. A braced GUID is matched exactly. A plain name is matched against the full name first; only if nothing matches exactly is the reference retried as a name prefix, which resolves analyst codes like UC_ABC_2079 or OA_ABC_2280 to elements named 'CODE: description'. An exact hit is returned alone and is never diluted by prefix hits. Each candidate reports its `type` (element, diagram, package), `id`, `name`, `fullPackagePath`, `eaGuid`, and a `match` field that is always present with value \"guid\", \"exact\", or \"prefix\" — a \"prefix\" candidate is an inexact match and must not be treated as a confirmed identity. Use the optional `kind` filter to narrow results.",
+            inputSchema: {
+              reference: z.string().describe("The reference to resolve: a braced GUID like {ABC-123} or a plain name"),
+              kind: z
+                .enum(["element", "diagram", "package"])
+                .optional()
+                .describe("Filter candidates to a specific kind"),
+            },
+            annotations: READ_ONLY,
     },
-    READ_ONLY,
     async ({ reference, kind }) => {
       const db = await model.database();
       try {

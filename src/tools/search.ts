@@ -678,46 +678,50 @@ async function runSearch(
 }
 
 export function configureSearchTools(server: McpServer, model: ModelAccess): void {
-  server.tool(
+  server.registerTool(
     "ea_search",
-    "Search Enterprise Architect model elements by name, alias, notes, attribute names/notes, operation names/notes, or constraint notes. Matching is case- and diacritic-insensitive across European Latin alphabets and sees through entity-encoded text. `requiredTerms` is a list of terms every one of which must occur somewhere in an element's searchable text (conjunction) — terms need not share a field, but sharing one ranks higher; each term is matched as a contiguous substring exactly as a single term is, so a term carrying whitespace is a phrase and is never split. A one-entry list behaves exactly as a single search term always has. `boostAnyOf` is an optional list of further terms: a result also matching at least one of them ranks ahead of one that does not, but nothing is ever excluded on that basis — for narrowing to only elements matching an alternative too, use `ea_search_and_any_of` instead. When no element matches, `termMatches` reports, per supplied term, whether that term matched anywhere in the corpus at all — so a caller can tell which term emptied the result rather than re-guessing the whole call. Matching elements are returned in `results`, strongest match first, each with a decoded note preview and a truncation flag; equally strong matches fall back to the model's internal identity, a stable but artificial order. Each result also carries `matches`, the evidence for why it was returned: the field that matched, the id and name of the attribute, operation or constraint it came from, and a snippet of the author's own text around the match. Evidence is strongest-first and capped, and `_meta.matches` on the result reports how many matches were found and how many were withheld. The note preview centres on the match when the element's own note is what matched. `packageScope` restricts results to a package (given as its id or its name) and its descendants. Walk a large result set with `offset` rather than a larger `limit`; while rows remain, `continuation` names the next call. When far more elements match than one window can hold, `breakdown` reports how they distribute — by `objectType`, `stereotype`, or, unless already scoped, by `packageScope` (reported as the matching package's id, which the next call can pass straight back) — so the next call can narrow instead of paging.",
     {
-      requiredTerms: REQUIRED_TERMS_PARAM,
-      boostAnyOf: z
-        .array(z.string())
-        .max(10)
-        .optional()
-        .describe("Terms that promote a result's rank when also present; never excludes. Use ea_search_and_any_of to narrow instead."),
-      objectType: OBJECT_TYPE_PARAM,
-      stereotype: STEREOTYPE_PARAM,
-      packageScope: PACKAGE_SCOPE_PARAM,
-      limit: limitParam(25),
-      offset: offsetParam,
+      description: "Search Enterprise Architect model elements by name, alias, notes, attribute names/notes, operation names/notes, or constraint notes. Matching is case- and diacritic-insensitive across European Latin alphabets and sees through entity-encoded text. `requiredTerms` is a list of terms every one of which must occur somewhere in an element's searchable text (conjunction) — terms need not share a field, but sharing one ranks higher; each term is matched as a contiguous substring exactly as a single term is, so a term carrying whitespace is a phrase and is never split. A one-entry list behaves exactly as a single search term always has. `boostAnyOf` is an optional list of further terms: a result also matching at least one of them ranks ahead of one that does not, but nothing is ever excluded on that basis — for narrowing to only elements matching an alternative too, use `ea_search_and_any_of` instead. When no element matches, `termMatches` reports, per supplied term, whether that term matched anywhere in the corpus at all — so a caller can tell which term emptied the result rather than re-guessing the whole call. Matching elements are returned in `results`, strongest match first, each with a decoded note preview and a truncation flag; equally strong matches fall back to the model's internal identity, a stable but artificial order. Each result also carries `matches`, the evidence for why it was returned: the field that matched, the id and name of the attribute, operation or constraint it came from, and a snippet of the author's own text around the match. Evidence is strongest-first and capped, and `_meta.matches` on the result reports how many matches were found and how many were withheld. The note preview centres on the match when the element's own note is what matched. `packageScope` restricts results to a package (given as its id or its name) and its descendants. Walk a large result set with `offset` rather than a larger `limit`; while rows remain, `continuation` names the next call. When far more elements match than one window can hold, `breakdown` reports how they distribute — by `objectType`, `stereotype`, or, unless already scoped, by `packageScope` (reported as the matching package's id, which the next call can pass straight back) — so the next call can narrow instead of paging.",
+            inputSchema: {
+              requiredTerms: REQUIRED_TERMS_PARAM,
+              boostAnyOf: z
+                .array(z.string())
+                .max(10)
+                .optional()
+                .describe("Terms that promote a result's rank when also present; never excludes. Use ea_search_and_any_of to narrow instead."),
+              objectType: OBJECT_TYPE_PARAM,
+              stereotype: STEREOTYPE_PARAM,
+              packageScope: PACKAGE_SCOPE_PARAM,
+              limit: limitParam(25),
+              offset: offsetParam,
+            },
+            annotations: READ_ONLY,
     },
-    READ_ONLY,
     async ({ requiredTerms, boostAnyOf, objectType, stereotype, packageScope, limit, offset }) => {
       const db = await model.database();
       return runSearch(db, "ea_search", "boostAnyOf", "boost", { requiredTerms, objectType, stereotype, packageScope, limit, offset }, boostAnyOf ?? []);
     }
   );
 
-  server.tool(
+  server.registerTool(
     "ea_search_and_any_of",
-    "Search Enterprise Architect model elements the same way `ea_search` does, plus `andAnyOf`: a required-and-alternative filter. `requiredTerms` still works exactly as it does on `ea_search` (conjunction, contiguous substring, terms need not share a field). `andAnyOf` is an optional list of further terms; when supplied, a result must contain `requiredTerms` AND at least one `andAnyOf` term, so it can only ever narrow — it never returns a result `requiredTerms` alone would not. An empty `andAnyOf` array applies no filter. For promoting rather than narrowing, use `ea_search` instead, which offers the same alternatives idea as a rank boost. When no element matches the required terms at all, `termMatches` reports, per supplied term, whether it matched anywhere in the corpus. Matching elements are returned in `results`, strongest first, each with a decoded note preview, a truncation flag, and `matches` — the evidence for why it was returned, capped and strongest-first, with `_meta.matches` reporting how many were found and withheld. `packageScope` restricts results to a package and its descendants. Walk a large result set with `offset`; while rows remain, `continuation` names the next call. When far more elements match than one window can hold, `breakdown` reports how they distribute by `objectType`, `stereotype`, or `packageScope`.",
     {
-      requiredTerms: REQUIRED_TERMS_PARAM,
-      andAnyOf: z
-        .array(z.string())
-        .max(10)
-        .optional()
-        .describe("Terms a result must also contain at least one of, in addition to requiredTerms; never adds results. Use ea_search's boostAnyOf to only reorder instead."),
-      objectType: OBJECT_TYPE_PARAM,
-      stereotype: STEREOTYPE_PARAM,
-      packageScope: PACKAGE_SCOPE_PARAM,
-      limit: limitParam(25),
-      offset: offsetParam,
+      description: "Search Enterprise Architect model elements the same way `ea_search` does, plus `andAnyOf`: a required-and-alternative filter. `requiredTerms` still works exactly as it does on `ea_search` (conjunction, contiguous substring, terms need not share a field). `andAnyOf` is an optional list of further terms; when supplied, a result must contain `requiredTerms` AND at least one `andAnyOf` term, so it can only ever narrow — it never returns a result `requiredTerms` alone would not. An empty `andAnyOf` array applies no filter. For promoting rather than narrowing, use `ea_search` instead, which offers the same alternatives idea as a rank boost. When no element matches the required terms at all, `termMatches` reports, per supplied term, whether it matched anywhere in the corpus. Matching elements are returned in `results`, strongest first, each with a decoded note preview, a truncation flag, and `matches` — the evidence for why it was returned, capped and strongest-first, with `_meta.matches` reporting how many were found and withheld. `packageScope` restricts results to a package and its descendants. Walk a large result set with `offset`; while rows remain, `continuation` names the next call. When far more elements match than one window can hold, `breakdown` reports how they distribute by `objectType`, `stereotype`, or `packageScope`.",
+            inputSchema: {
+              requiredTerms: REQUIRED_TERMS_PARAM,
+              andAnyOf: z
+                .array(z.string())
+                .max(10)
+                .optional()
+                .describe("Terms a result must also contain at least one of, in addition to requiredTerms; never adds results. Use ea_search's boostAnyOf to only reorder instead."),
+              objectType: OBJECT_TYPE_PARAM,
+              stereotype: STEREOTYPE_PARAM,
+              packageScope: PACKAGE_SCOPE_PARAM,
+              limit: limitParam(25),
+              offset: offsetParam,
+            },
+            annotations: READ_ONLY,
     },
-    READ_ONLY,
     async ({ requiredTerms, andAnyOf, objectType, stereotype, packageScope, limit, offset }) => {
       const db = await model.database();
       return runSearch(db, "ea_search_and_any_of", "andAnyOf", "filter", { requiredTerms, objectType, stereotype, packageScope, limit, offset }, andAnyOf ?? []);

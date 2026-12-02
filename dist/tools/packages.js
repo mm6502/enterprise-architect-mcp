@@ -2,10 +2,14 @@ import { READ_ONLY } from "./annotations.js";
 import { z } from "zod";
 const MAX_PACKAGES = 200;
 export function configurePackageTools(server, model) {
-    server.tool("ea_get_package_tree", "Navigate the package hierarchy. Without parameters, returns top-level `packages`. With a `packageId`, returns that package's children up to the specified depth. Each node carries `id`, `name`, `parentId`, and `elementCount`.", {
-        packageId: z.coerce.number().optional().describe("Package ID to get children of. Omit for top-level packages."),
-        depth: z.coerce.number().default(1).describe("How many levels deep to recurse (max 3, default 1)"),
-    }, READ_ONLY, async ({ packageId, depth }) => {
+    server.registerTool("ea_get_package_tree", {
+        description: "Navigate the package hierarchy. Without parameters, returns top-level `packages`. With a `packageId`, returns that package's children up to the specified depth. Each node carries `id`, `name`, `parentId`, and `elementCount`.",
+        inputSchema: {
+            packageId: z.coerce.number().optional().describe("Package ID to get children of. Omit for top-level packages."),
+            depth: z.coerce.number().default(1).describe("How many levels deep to recurse (max 3, default 1)"),
+        },
+        annotations: READ_ONLY,
+    }, async ({ packageId, depth }) => {
         const db = await model.database();
         try {
             const effectiveDepth = Math.min(depth, 3);
