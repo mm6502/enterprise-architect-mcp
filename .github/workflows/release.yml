@@ -105,10 +105,11 @@ jobs:
           npm test
           npm run eval:run
 
-      # Lockfile-derived, so the SBOM describes the shipped production tree rather
-      # than whatever happens to be installed on the runner.
+      # Generated from the lockfile and pruned to the production tree by the
+      # script: `npm sbom --omit=dev` misclassifies packages reachable from both a
+      # production and a development dependency, dropping them from the output.
       - name: Generate SBOM
-        run: npm sbom --sbom-format spdx --omit=dev --package-lock-only > sbom.spdx.json
+        run: npm run sbom:generate
 
       # Only the files the publish job needs to commit and pack — no .git, no
       # node_modules. The publish job never runs an install script from this tree.
@@ -180,7 +181,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add dist src/version.ts package.json package-lock.json server.json sbom.spdx.json
+          git add dist src/version.ts package.json package-lock.json server.json
           git commit -m "release: v$VERSION"
           git tag "v$VERSION"
 
