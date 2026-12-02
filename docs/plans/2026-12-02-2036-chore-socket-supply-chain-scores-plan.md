@@ -61,7 +61,8 @@ The package already has SLSA provenance and publish attestations, no dependency 
 ### Key Technical Decisions
 
 - KTD1. **SBOM format is SPDX.** Chosen over CycloneDX: npm's native default, simplest to generate and review. CycloneDX is the fallback if Socket's detection prefers it.
-- KTD2. **The SBOM is generated in the release pipeline and shipped in the tarball and repo.** Chosen over a registry attestation: `npm publish` has no SBOM flag, so the reliable path is `npm sbom` plus shipping the file.
+- KTD2. **The SBOM is generated at release time and shipped only inside the tarball; it is not committed.** `npm publish` has no SBOM flag, so `npm sbom` plus shipping the file is the reliable path. Not committing it follows from the output not being byte-stable (random `documentNamespace`, `created` timestamp): a committed copy would need regeneration on every dependency change and could never be compared byte-for-byte, so a weekly Dependabot bump would silently leave it stale.
+- KTD5. **The SBOM is pruned to the production tree by a script, not by `--omit=dev`.** `npm sbom --omit=dev` drops packages reachable from both a production and a development dependency — here `cross-spawn` and its whole subtree, although the MCP SDK depends on it in production. `scripts/generate-sbom.mjs` generates the full tree and filters it against `npm ls --omit=dev`, keeping the root package and every production `name@version`.
 - KTD3. **packageManager pinned to npm@11.19.1.** Chosen over "latest": it matches the release workflow's publish job npm pin (the OIDC publish step). The `gates` job builds with Node 22's bundled npm 10, which already supports `npm sbom`.
 - KTD4. **Dependabot uses a weekly grouped update.** Chosen over per-dependency ungrouped PRs: fewer PRs and less noise for a solo maintainer.
 
@@ -75,6 +76,7 @@ The package already has SLSA provenance and publish attestations, no dependency 
 
 - Socket does not document its scoring inputs, so the governance/maintenance signals are best-effort candidates; score movement is only observable after a release and a re-scan, never from within CI.
 - Socket does not document how it detects an SBOM. Validate the SPDX format against Socket's requirements before the first release — a format or filename switch is irreversible for the consumed version and requires a fresh release under a new version.
+- npm's own `--omit=dev` classification is wrong for packages shared with the development tree, so the SBOM must never be generated with that flag; the pruning step is what makes the file accurate. A future npm change in either behaviour shows up as the generator's "production dependency had no SBOM entry" warning, which should be treated as a defect rather than accepted.
 
 ---
 
@@ -85,18 +87,18 @@ The package already has SLSA provenance and publish attestations, no dependency 
 - **Goal:** Every release generates and ships an SPDX SBOM.
 - **Requirements:** R1
 - **Dependencies:** none
-- **Files:** `.github/workflows/release.yml`, `package.json`, `sbom.spdx.json`
+- **Files:** `.github/workflows/release.yml`, `package.json`, `.gitignore`, `scripts/generate-sbom.mjs`
 - **Approach:**
-  1. Add a step to the release workflow's `gates` job, after `npm ci`, that writes `sbom.spdx.json` via the `npm sbom` command with SPDX format and dev dependencies omitted.
-  2. Add the file to the `files` array in `package.json`, to the gates job's artifact-upload path list, to the publish job's overlay-clean step, and to the publish job's commit set.
-  3. Regenerate and commit the file on each release, and land an initial generated copy with this unit.
+  1. Add `scripts/generate-sbom.mjs`, which generates the full SPDX tree and prunes it to the production dependencies (KTD5).
+  2. Add a `sbom:generate` script and call it from the release workflow's `gates` job, carrying the file through the artifact overlay so the publish job packs it.
+  3. List the file in `package.json` `files` so it ships in the tarball, and ignore it in `.gitignore` so it is never committed (KTD2).
 - **Execution note:** This is packaging/config; prove it with `npm pack --dry-run` listing the SBOM rather than unit tests.
 - **Patterns to follow:** the existing provenance setup in `.github/workflows/release.yml` (OIDC + attestations already publish successfully).
 - **Test scenarios:**
-  - Happy path: the release flow writes `sbom.spdx.json`, and `npm pack --dry-run` lists it in the tarball.
+  - Happy path: `npm run sbom:generate` writes `sbom.spdx.json`, and `npm pack --dry-run` lists it in the tarball.
   - Edge case: a prerelease (`next` dist-tag) still generates the SBOM — the step is not conditional on the tag.
   - Error path: if SBOM generation fails, the release gate fails before `npm publish`.
-- **Verification:** `npm pack --dry-run` lists the SBOM; the next published tarball contains it; Socket's package page reflects an SBOM on re-scan.
+- **Verification:** after `npm run sbom:generate`, `npm pack --dry-run` lists the SBOM; the generated file contains every production dependency and no development ones; the next published tarball contains it; Socket's package page reflects an SBOM on re-scan.
 
 ### U2. Add a security policy
 
@@ -141,7 +143,7 @@ The package already has SLSA provenance and publish attestations, no dependency 
 | Check | Signal | Applies to |
 |---|---|---|
 | Build, test, eval pass | `npm run build`, `npm test`, `npm run eval:run` (as in CI) | U1–U5 |
-| SBOM ships | `npm pack --dry-run` lists `sbom.spdx.json` | U1 |
+| SBOM ships | after `npm run sbom:generate`, `npm pack --dry-run` lists `sbom.spdx.json` | U1 |
 | Governance files present | `git ls-files` shows `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.github/CODEOWNERS`, `.github/dependabot.yml` | U2, U3, U4 |
 | Dependabot active | Settings → Code security shows Dependabot enabled; weekly scan scheduled | U3 |
 
