@@ -24,7 +24,7 @@ on:
           - deprecated
           - active
       message:
-        description: "Why the status changed — clients that surface the entry show this"
+        description: "Why the status changed — shown by clients that surface the entry. Not allowed with status=active."
         required: false
         type: string
 
@@ -46,6 +46,21 @@ jobs:
       contents: read
       id-token: write
     steps:
+      # Fails before any network work, so a rejected input costs nothing. The
+      # registry refuses a status message when activating — a restoration reason
+      # cannot be recorded — and dropping the message silently would lose a reason
+      # the caller deliberately wrote.
+      - name: Reject an unsupported input combination
+        env:
+          NEW_STATUS: ${{ inputs.status }}
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          set -euo pipefail
+          if [[ "$NEW_STATUS" == "active" && -n "$MESSAGE" ]]; then
+            echo "::error::the registry does not accept a message when setting status to active — clear the message input or use deprecated"
+            exit 1
+          fi
+
       - name: Fetch mcp-publisher
         run: |
           set -euo pipefail
