@@ -20,10 +20,15 @@ import { join } from "node:path";
 
 const cwd = process.cwd();
 
-function run(command) {
+function run(command, { tolerateExit = false } = {}) {
   try {
     return execSync(command, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   } catch (error) {
+    // `npm ls` exits non-zero when the tree has problems (ELSPROBLEMS) while still
+    // writing a complete, valid tree to stdout. That is not a reason to refuse to
+    // describe the dependencies, so its output is accepted regardless of exit code.
+    const stdout = String(error.stdout ?? "");
+    if (tolerateExit && stdout.trim()) return stdout;
     console.error(`generate-sbom: \`${command}\` failed`);
     console.error(String(error.stderr || error.message).trim());
     process.exit(1);
@@ -32,7 +37,7 @@ function run(command) {
 
 /** Every name@version reachable from the production dependency tree. */
 function productionDependencies() {
-  const tree = JSON.parse(run("npm ls --omit=dev --json --all"));
+  const tree = JSON.parse(run("npm ls --omit=dev --json --all", { tolerateExit: true }));
   const keys = new Set();
   const walk = (node) => {
     for (const [name, child] of Object.entries(node.dependencies ?? {})) {
