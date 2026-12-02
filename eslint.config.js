@@ -15,7 +15,7 @@ import tseslint from "typescript-eslint";
  * a deprecation there.
  */
 export default defineConfig({
-  files: ["src/**/*.ts", "eslint.config.js"],
+  files: ["src/**/*.{ts,mts,cts}", "eslint.config.js"],
   languageOptions: {
     parser: tseslint.parser,
     parserOptions: {

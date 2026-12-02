@@ -152,6 +152,6 @@ The package already has SLSA provenance and publish attestations, no dependency 
 ## Definition of Done
 
 - CI is green on main after U1–U5.
-- The five governance/automation files, `sbom.spdx.json`, and the `packageManager` field are committed.
+- The five governance/automation files and the `packageManager` field are committed; the SBOM is generated at release and ships in the tarball without being committed (KTD2).
 - Dependabot is enabled and its weekly scan is scheduled.
 - No abandoned experimental code remains — this work adds no experimental code.

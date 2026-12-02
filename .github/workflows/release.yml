@@ -118,6 +118,7 @@ jobs:
         with:
           name: release-tree
           retention-days: 1
+          if-no-files-found: error
           path: |
             dist
             src/version.ts
@@ -173,6 +174,31 @@ jobs:
       # publish credentials. The tree is already built and tested; nothing here needs to run.
       - name: Install
         run: npm ci --ignore-scripts
+
+      # A `files` entry naming a missing file is skipped silently by npm pack, so
+      # without this the release would publish a tarball with no SBOM and still
+      # exit 0 — permanently, because a published version cannot be replaced.
+      - name: Assert the tarball ships an accurate SBOM
+        run: |
+          set -euo pipefail
+          npm pack --dry-run --json --ignore-scripts > tarball.json
+          node -e '
+            const [pack] = require("./tarball.json");
+            const files = new Set(pack.files.map((f) => f.path));
+            if (!files.has("sbom.spdx.json")) {
+              console.error("::error::the tarball does not contain sbom.spdx.json");
+              process.exit(1);
+            }
+            const sbom = require("./sbom.spdx.json");
+            const root = sbom.packages.find((p) => (sbom.documentDescribes ?? []).includes(p.SPDXID));
+            const expected = require("./package.json").version;
+            if (root?.versionInfo !== expected) {
+              console.error(`::error::SBOM describes ${root?.name}@${root?.versionInfo}, expected ${expected}`);
+              process.exit(1);
+            }
+            console.log(`SBOM present in the tarball: ${root.name}@${root.versionInfo}, ${sbom.packages.length} packages`);
+          '
+          rm -f tarball.json
 
       # Commit and tag locally only — nothing is pushed until both publishes succeed,
       # so a failure past this point leaves origin/main and the tag namespace untouched.
