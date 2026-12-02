@@ -31,6 +31,12 @@ jobs:
       - name: Test
         run: npm test
 
+      # Runs on Node 22, so npm 10 generates the SBOM exactly as the release does.
+      # A local run uses npm 11, which deduplicates differently and cannot catch a
+      # duplicate-SPDXID regression — it emitted an invalid SBOM for 3.1.0.
+      - name: SBOM
+        run: npm run sbom:generate
+
       - name: Eval
         run: npm run eval:run
 
