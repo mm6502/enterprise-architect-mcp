@@ -48,6 +48,12 @@ Response shape contract:
 - Not-found errors (non-existent element/package/diagram ID) return isError: true with structured JSON — distinct from a valid empty result.
 - When reporting that something is absent from the model, cite totalMatched, truncated and _meta.sourceTables from the response that supports the claim. An empty result is not evidence of absence unless the subject is confirmed to exist.
 
+Search semantics (ea_search, ea_search_and_any_of, and ea_list_diagrams nameContains):
+- A term matches only where its exact character sequence occurs — there is no stemming and no lemmatization. Search a word root (zmluv reaches zmluva, zmluvy and zmluvou) rather than a single inflected form.
+- There are no wildcards. *, ? and % are matched as literal characters, so a term containing one normally matches nothing.
+- Matching is case- and diacritic-insensitive but not word-boundary aware: a short term also matches inside a longer word (VAT matches "private"), so confirm a hit on a short acronym with ea_get_element before relying on it.
+- These rules do not apply to ea_resolve, which matches a name exactly and then by prefix.
+
 Text fields (Note, Notes, notes) use EA's HTML dialect: lists (<ol>, <ul>, <li>), bold (<b>), anchors (<a href>). No div/span/script. Structural escapes (&lt; &gt; &amp;) are preserved. Embedded model links ($element://, $diagram://) appear as <a href> targets. Character entities (&#225; etc.) are decoded to characters.
 
 Use ea_* tools when the user asks about:
