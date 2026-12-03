@@ -1,1 +1,1 @@
-export const packageVersion = "3.1.2-rc.1+g445d6f6";
+export const packageVersion = "3.1.2-rc.2+g315fe80";
