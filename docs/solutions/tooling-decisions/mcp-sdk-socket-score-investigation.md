@@ -101,3 +101,35 @@ A change of SDK major is at least a minor bump of this package.
 Our SDK surface is small: the imports in `src/index.ts`, `src/model-session.ts`,
 `src/tools.ts` and `src/tools/*.ts` (`McpServer`, `StdioServerTransport`, `ErrorCode`,
 `ToolAnnotations`).
+
+## Appendix: alerts seen per experiment
+
+Recorded because Socket's pages for unpublished versions go away. All read from the
+package's Alerts tab.
+
+- **3.1.1 (78).** Prod tree only, versions resolved on the day: optimized-override
+  suggestions (8 packages, e.g. `es-define-property`), `ajv` eval, `@hono/node-server`
+  network, `cross-spawn` shell, AI-detected risk and anomaly on the SDK example code, and
+  informational ones across the tree (unmaintained x23, new author x12, env, filesystem,
+  URL strings, debug, dynamic require, minified).
+- **rc.1 (74), full shrinkwrap.** Everything above plus the Shrinkwrap alert (High) and
+  the development tree: `@parcel/watcher` (install script, native code, shell),
+  `@babel/traverse` (eval), `es-module-lexer` (potential vulnerability, minified),
+  `hashery` (AI-detected possible typosquat), `@jest/snapshot-utils` (AI-detected risk,
+  `new Function` on snapshot files), unmaintained `@babel/plugin-syntax-*`.
+- **rc.2 (72), shrinkwrap pruned to production.** The development alerts disappeared;
+  `express` showed 5.2.1, the locked version, so Socket does read a shrinkwrap. New:
+  `fast-xml-builder` minified code, `depd` unmaintained, `accepts` new author.
+- **rc.3 (78), SDK 1.29.0, no shrinkwrap.** Added High CVE-2026-111768
+  (GHSA-46jr-4wx8-v453, HTTP memory exhaustion in the SDK) and Medium CVE-2026-118663
+  (GHSA-rmxm-3fg6-px4f, `@hono/node-server` `serveStatic`); the SDK's AI-detected risk
+  (detected 2026-07-31 on 1.29.0, impact 0.73) stayed; `object-inspect@1.14.0` was
+  flagged as obfuscated code (a `stringWidthRanges.js` token table, no behaviour). A
+  fresh resolve without a lockfile picks `object-inspect` 1.14.0 where the committed
+  lockfile has 1.13.4.
+
+Per-package scores for the resolved tree (badges, not alerts): the packages carrying
+the optimized-override suggestion (`es-define-property`, `gopd`, `has-symbols`,
+`function-bind`, `object-assign`, `safer-buffer`, `side-channel`) score 67, and
+`object-inspect@1.14.0` scores 92. The root of the SDK, `express` and the rest sit at
+97-100, so no single dependency explains the 78.
