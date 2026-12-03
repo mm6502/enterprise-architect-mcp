@@ -1,5 +1,5 @@
 ---
-title: "Socket score investigation: the SDK pin and the shrinkwrap did not help"
+title: "Socket Supply Chain score: set by package metrics, not by the dependency tree"
 date: 2026-12-03
 category: tooling-decisions
 module: dependencies
@@ -7,140 +7,109 @@ problem_type: tooling_decision
 component: mcp-sdk
 severity: medium
 applies_when:
-  - Tempted to pin @modelcontextprotocol/sdk or to publish npm-shrinkwrap.json to raise the Socket score
-  - Planning a move to the SDK v2 packages
+  - Tempted to pin, override or shrinkwrap dependencies to raise the Socket score
+  - Comparing this package's Socket score with another package's
   - Reading a Socket score that has just changed
 tags:
-  - mcp-sdk
   - socket
   - supply-chain
   - dependency-pinning
   - shrinkwrap
+  - mcp-sdk
 ---
 
-# Socket score investigation: the SDK pin and the shrinkwrap did not help
+# Socket Supply Chain score: set by package metrics, not by the dependency tree
 
-## Context
+## Conclusion
 
-Socket's Supply Chain score for this package was 77-78 for every version from 2.1.0
-to 3.1.1, all of which declared `@modelcontextprotocol/sdk ^1.30.0`. Its alerts are
-almost all in the SDK 1.x tree, not in our own code: AI-detected risk and anomaly on the
-SDK's bundled `examples/server/elicitationUrlExample.js`, `cross-spawn` (shell),
-`ajv` (eval), `express` (dynamic require), `@hono/node-server`, an unmaintained `depd`,
-and, since 2026-12-03, `object-inspect@1.14.0` flagged as obfuscated.
+The Supply Chain score of 78 is what Socket gives a small, rarely downloaded package
+with **no supply-chain alert of its own**. It is not caused by any alert in the
+dependency tree, and nothing in the code or the packaging raises it. Only the one
+thing that is an alert on the package itself, a published `npm-shrinkwrap.json`,
+moved it, and that moved it down.
 
-Two sibling observations made it look fixable: `azure-devops-mcp` pins the SDK to
-exactly 1.29.0 and ships a shrinkwrap and scores 100 despite more alerts and known
-CVEs, and the reference servers built on the SDK v2 packages score 100 too. Three
-experiments followed. Measured scores, read after Socket had settled:
+Socket's documented Supply Chain metrics are the package's own alerts by severity,
+**Download Count** (the heaviest weight, normalized as 1 − e^(−x/10000), so close to 0
+for tens or hundreds of weekly downloads) and dependency counts, raised to an exponent
+γ that softens penalties for larger and more popular packages
+([Package Scores](https://docs.socket.dev/docs/package-scores)). Socket does not
+publish the exact inputs, so the download-count attribution is inferred, but it is
+the only remaining input and it fits every measurement below.
 
-| Version | Change | Score |
+## Evidence
+
+Read through Socket's API (`POST /v0/orgs/<org>/purl?alerts=true`, scope
+`packages:list`) on 2026-12-03. The `alerts` there are the package's **own** alerts;
+the website's Alerts tab lists the whole dependency tree.
+
+| Package | supplyChain | Own alerts |
+|---|---|---|
+| `enterprise-architect-mcp@3.1.1` | 0.78 | `nonpermissiveLicense` (low, license) only |
+| `enterprise-architect-mcp@3.1.2-rc.4` | 0.78 | same; tree no longer has the obfuscated `object-inspect` |
+| `@mm6502/azure-devops-mcp@1.0.2`, unanalyzed | 1.00 | none — `size: 0`, no license field |
+| `@mm6502/azure-devops-mcp@1.0.2`, after `poll=true` | 0.74 | `shrinkwrap` (high), `unpopularPackage`, `urlStrings` ×2 |
+| `object-inspect@1.14.0` / `1.13.4` | 0.91 / 0.99 | `obfuscatedFile` (high) / `urlStrings` |
+| `express@5.3.0` | 0.97 | network, env, filesystem, dynamic require |
+
+- **The comparison that started this was invalid.** `azure-devops-mcp`'s 100 was the
+  score of a package Socket had not analyzed yet. Analyzed, it scores 0.74 with the
+  same shrinkwrap alert our rc.1 and rc.2 had (74, 72). The 100 seen briefly on
+  3.1.0 was the same unanalyzed state.
+- **Tree alerts do not count.** rc.4 dropped the obfuscated `object-inspect` from the
+  tree and kept 0.78; rc.3 added High and Medium CVEs to the tree and kept 78.
+- **Popular packages stay high with alerts** (`express` 0.97, `object-inspect` 0.99),
+  consistent with download count and γ dominating.
+
+## Experiments, all on 2026-12-03
+
+| Version | Change | Supply Chain |
 |---|---|---|
 | 3.1.1 | baseline: SDK `^1.30.0`, no shrinkwrap | 78 |
-| 3.1.2-rc.1 | + `npm-shrinkwrap.json` with the full tree | 74 |
+| 3.1.2-rc.1 | + `npm-shrinkwrap.json`, full tree | 74 |
 | 3.1.2-rc.2 | + shrinkwrap pruned to the production tree | 72 |
 | 3.1.2-rc.3 | no shrinkwrap, SDK pinned to exactly 1.29.0 | 78 |
+| 3.1.2-rc.4 | direct `object-inspect ~1.13.4` to drop the obfuscated 1.14.0 | 78 |
 
-## What the experiments showed
+What each one ruled out:
 
-- **Do not publish `npm-shrinkwrap.json`.** Socket raises a High-severity "Shrinkwrap"
-  alert for any package that ships one. Pruning it to production entries did not
-  matter. (`azure-devops-mcp` ships one too and the alert is not shown there; the
-  reason is unknown, so it is not evidence that it is safe here.) The score came back
-  to 78 the moment it was removed.
-- **Pinning the SDK to 1.29.0 changes nothing for the score** and makes the security
-  picture worse: Socket adds a High CVE (GHSA-46jr-4wx8-v453, memory exhaustion over
-  HTTP; patched in 1.32.0) and keeps `@hono/node-server` on 1.x with a Medium CVE
-  (GHSA-rmxm-3fg6-px4f). Both concern HTTP code a stdio server does not run, but a
-  scanner still counts them. The AI-detected alert on the SDK's example code is on
-  1.29.0 as well (detected 2026-07-31), so it is not specific to newer versions.
-  The pin was reverted.
-- **Stripping `devDependencies` from the published manifest was prepared and dropped**:
-  rc.2's alerts already showed Socket reads only the production tree.
-- **Scores move while Socket scans.** AI and dependency analysis fill in over hours,
-  and a reading taken minutes after publishing is not final. Compare settled scores.
+- **Shrinkwrap:** Socket raises a High-severity alert on any package that ships one.
+  It is the only change that moved the score, and it moved it down.
+- **SDK pin to 1.29.0:** no score change, and it added a High CVE
+  (GHSA-46jr-4wx8-v453) and a Medium one on `@hono/node-server` 1.x
+  (GHSA-rmxm-3fg6-px4f). Reverted.
+- **`object-inspect` hold:** a fresh resolve picks 1.14.0 through the SDK →
+  `express` → `qs` → `side-channel` chain, and Socket flags its generated
+  `stringWidthRanges.js` as obfuscated code (a false positive by its own AI note).
+  Holding 1.13.4 removed the alert from the tree and left the score at 78. Removed
+  again, so `object-inspect` receives updates like any other transitive dependency.
+- **Stripping `devDependencies` from the published manifest:** prepared, dropped;
+  rc.2 showed Socket reads only the production tree.
 
-So the 78 ceiling does not come from the SDK 1.x *version*.
-
-## Probable root cause: one obfuscated-code alert deep in the tree
-
-Socket scores each version against the tree it resolves **fresh from the declared
-ranges**, not from our lockfile, which is not published. That is why every version, old
-or new, scores the same on a given day.
-
-1. `@modelcontextprotocol/sdk` → `express` 5 → `qs@6.17.1` → `side-channel@1.1.1`
-   declares `object-inspect ^1.13.4`.
-2. A fresh resolve picks `object-inspect@1.14.0` (published 2026-11-18); the committed
-   lockfile has 1.13.4.
-3. 1.14.0 added `stringWidthRanges.js`, a generated table of Unicode display widths.
-   Socket flags it as **Obfuscated code**, one of the two orange (higher-severity) alert
-   types on our page, while its own AI note says there is "no direct evidence of
-   malware". The package itself scores 92 for 1.14.0 against 100 for 1.13.4.
-4. Under Socket's documented formula one higher-severity alert lands the Supply Chain
-   score near 78.
-
-Evidence across the comparisons: `azure-devops-mcp` pins `object-inspect` 1.13.4 through
-its shrinkwrap, shows **no** Obfuscated code alert, and scores 100 despite Install
-scripts, Native code, AI-detected alerts and critical CVEs (those are the Vulnerability
-category); the other orange alert type, "Socket optimized override available", is
-present there too, so it does not cost points. rc.3 (no shrinkwrap) re-resolved 1.14.0
-and scored 78; rc.2 (shrinkwrap with 1.13.4) had no Obfuscated alert but took the
-shrinkwrap alert instead. Not explained: 3.0.1 read 77 on 2026-12-02, before the
-"Detected 2026-12-03" timestamp on the alert note, which may date only the AI note.
-
-**Workaround in place:** a direct dependency `"object-inspect": "~1.13.4"`. npm places it
-at the top of the tree and `side-channel`'s `^1.13.4` dedupes onto it on a fresh install
-(verified with `npm install --package-lock-only` against the declared dependencies).
-Dependabot ignores `object-inspect` so its `increase` strategy does not lift the range to
-1.14. Whether Socket's resolver dedupes the same way is verified only by a prerelease.
-
-**Gate for removing it:** remove the direct dependency and the Dependabot rule together,
-once Socket no longer shows Obfuscated code for the `object-inspect` version a fresh
-resolve picks (a false-positive report to Socket, or a newer `object-inspect` without the
-alert), or once nothing in our production tree depends on `object-inspect` any more
-(e.g. after a move to the SDK v2 packages). The code never imports it.
-
-The three prereleases were unpublished from npm, but their git tags are kept so each
-experiment can be inspected or diffed against `main` later:
+The prereleases were unpublished from npm; their git tags remain so each state can be
+inspected or diffed:
 
 | Tag | Commit | State |
 |---|---|---|
 | `v3.1.2-rc.1` | `525a463` | full `npm-shrinkwrap.json` |
 | `v3.1.2-rc.2` | `324cd5b` | shrinkwrap pruned to the production tree |
 | `v3.1.2-rc.3` | `e210cea` | SDK pinned to 1.29.0, no shrinkwrap |
+| `v3.1.2-rc.4` | `e3ccd4a` | `object-inspect ~1.13.4` hold |
 
 ## Guidance
 
-- Keep `@modelcontextprotocol/sdk` on a range at or above `1.32.0`, the first release
-  with the fixes for the HTTP, OAuth, auth and tasks advisories. Dependabot manages it.
-- Do not ship `npm-shrinkwrap.json`; `package-lock.json` stays committed and unpublished.
-- Keep the direct `object-inspect ~1.13.4` dependency until its gate above opens.
-- If the score is still at 78 after the `object-inspect` workaround has been scanned,
-  spike the SDK v2 packages:
-  `@modelcontextprotocol/server` (2.4.0 at the time of writing) depends only on `zod`
-  and `@modelcontextprotocol/core` and needs Node 20 or newer;
-  `@modelcontextprotocol/server-legacy` is a compatibility layer for v1 code. The
-  reference servers that score 100 use these packages and have none of the
-  express / ajv / cross-spawn tree.
-
-### Gate for the v2 migration
-
-Do it when a spike meets all of these:
-
-1. `npm run build`, `npm test` (382 tests) and `npm run eval:run` pass with no change to
-   tool descriptions or response shapes (the contract; see the release process doc).
-2. A prerelease on the `next` dist-tag has been scanned by Socket, and the settled score
-   is above the 78 baseline. Without a measurable gain the migration is not worth the
-   churn on its own, though it may still be right for maintenance reasons.
-3. The stdio transport and error codes the server uses exist in the v2 packages, with no
-   HTTP code pulled in for a stdio-only server.
-
-A change of SDK major is at least a minor bump of this package.
-
-Our SDK surface is small: the imports in `src/index.ts`, `src/model-session.ts`,
-`src/tools.ts` and `src/tools/*.ts` (`McpServer`, `StdioServerTransport`, `ErrorCode`,
-`ToolAnnotations`).
-
+- Do not ship `npm-shrinkwrap.json`; `package-lock.json` stays committed and
+  unpublished.
+- Do not pin, override or hold dependencies to silence Socket's tree alerts. They do
+  not count toward this package's score, and a hold blocks the dependency's fixes.
+  Keep `@modelcontextprotocol/sdk` at or above `1.32.0`, the first release with the
+  fixes for the HTTP, OAuth, auth and tasks advisories.
+- Compare scores only between packages Socket has actually analyzed. A score of
+  exactly 100 with no own alerts, `size: 0` or no license in the API response means
+  not analyzed yet; `poll=true` on the PURL endpoint waits for the analysis.
+- Read scores through the API in one batched call rather than the website, which
+  rate-limits repeated page loads.
+- A move to the SDK v2 packages (`@modelcontextprotocol/server`) is a maintenance
+  question, not a score fix; it would not change download count.
 ## Appendix: alerts seen per experiment
 
 Recorded because Socket's pages for unpublished versions go away. All read from the

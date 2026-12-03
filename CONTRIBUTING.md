@@ -29,16 +29,13 @@ npm test
 `npm run eval:run` runs the evaluation fixture used by CI; `npm run watch`
 recompiles in the background during development.
 
-## Socket score: no shrinkwrap, no SDK pin, keep the `object-inspect` hold
+## Socket score: do not ship a shrinkwrap, do not chase the dependency tree
 
 The package must not ship `npm-shrinkwrap.json`: Socket raises a High-severity
-alert for any package that does, and it lowered the score. Pinning
-`@modelcontextprotocol/sdk` to an older release did not raise it either and added
-CVE alerts. The `object-inspect` entry in `dependencies` is not used by the code:
-it holds a transitive dependency of the SDK at 1.13.4, because Socket flags 1.14's
-generated Unicode table as obfuscated code. Leave it, and its Dependabot ignore
-rule, until the gate for removing it opens. The measurements, the causal chain and
-both gates are in
+alert on any package that does, and it lowers the score. Otherwise the Supply
+Chain score (78) is set by package-level metrics, mainly download count, not by
+alerts in the dependency tree, so pinning or overriding dependencies to silence
+tree alerts does not move it. The measurements are in
 [docs/solutions/tooling-decisions/mcp-sdk-socket-score-investigation.md](docs/solutions/tooling-decisions/mcp-sdk-socket-score-investigation.md).
 
 ## The compiled output is committed
