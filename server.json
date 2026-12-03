@@ -8,13 +8,13 @@
     "url": "https://github.com/mm6502/enterprise-architect-mcp",
     "source": "github"
   },
-  "version": "3.1.2-rc.2",
+  "version": "3.1.2-rc.3",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "enterprise-architect-mcp",
-      "version": "3.1.2-rc.2",
+      "version": "3.1.2-rc.3",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
