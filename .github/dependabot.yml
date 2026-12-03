@@ -10,6 +10,11 @@ updates:
       prefix: "chore"
       include: "scope"
     ignore:
+      # Held at ~1.13.4 on purpose: Socket flags 1.14.0's generated
+      # stringWidthRanges.js as obfuscated code. Remove the direct dependency
+      # (not just this rule) once that alert is gone; see
+      # docs/solutions/tooling-decisions/mcp-sdk-socket-score-investigation.md.
+      - dependency-name: "object-inspect"
       # Keep @types/node on the `engines` floor so tsc rejects APIs that
       # are missing on the oldest supported Node.
       - dependency-name: "@types/node"

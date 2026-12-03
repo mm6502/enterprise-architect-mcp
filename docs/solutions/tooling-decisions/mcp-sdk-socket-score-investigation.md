@@ -60,8 +60,45 @@ experiments followed. Measured scores, read after Socket had settled:
 - **Scores move while Socket scans.** AI and dependency analysis fill in over hours,
   and a reading taken minutes after publishing is not final. Compare settled scores.
 
-So the 78 ceiling does not come from the SDK 1.x *version*, and nothing cheap lowers
-it. What is untried is leaving SDK 1.x altogether.
+So the 78 ceiling does not come from the SDK 1.x *version*.
+
+## Probable root cause: one obfuscated-code alert deep in the tree
+
+Socket scores each version against the tree it resolves **fresh from the declared
+ranges**, not from our lockfile, which is not published. That is why every version, old
+or new, scores the same on a given day.
+
+1. `@modelcontextprotocol/sdk` → `express` 5 → `qs@6.17.1` → `side-channel@1.1.1`
+   declares `object-inspect ^1.13.4`.
+2. A fresh resolve picks `object-inspect@1.14.0` (published 2026-11-18); the committed
+   lockfile has 1.13.4.
+3. 1.14.0 added `stringWidthRanges.js`, a generated table of Unicode display widths.
+   Socket flags it as **Obfuscated code**, one of the two orange (higher-severity) alert
+   types on our page, while its own AI note says there is "no direct evidence of
+   malware". The package itself scores 92 for 1.14.0 against 100 for 1.13.4.
+4. Under Socket's documented formula one higher-severity alert lands the Supply Chain
+   score near 78.
+
+Evidence across the comparisons: `azure-devops-mcp` pins `object-inspect` 1.13.4 through
+its shrinkwrap, shows **no** Obfuscated code alert, and scores 100 despite Install
+scripts, Native code, AI-detected alerts and critical CVEs (those are the Vulnerability
+category); the other orange alert type, "Socket optimized override available", is
+present there too, so it does not cost points. rc.3 (no shrinkwrap) re-resolved 1.14.0
+and scored 78; rc.2 (shrinkwrap with 1.13.4) had no Obfuscated alert but took the
+shrinkwrap alert instead. Not explained: 3.0.1 read 77 on 2026-12-02, before the
+"Detected 2026-12-03" timestamp on the alert note, which may date only the AI note.
+
+**Workaround in place:** a direct dependency `"object-inspect": "~1.13.4"`. npm places it
+at the top of the tree and `side-channel`'s `^1.13.4` dedupes onto it on a fresh install
+(verified with `npm install --package-lock-only` against the declared dependencies).
+Dependabot ignores `object-inspect` so its `increase` strategy does not lift the range to
+1.14. Whether Socket's resolver dedupes the same way is verified only by a prerelease.
+
+**Gate for removing it:** remove the direct dependency and the Dependabot rule together,
+once Socket no longer shows Obfuscated code for the `object-inspect` version a fresh
+resolve picks (a false-positive report to Socket, or a newer `object-inspect` without the
+alert), or once nothing in our production tree depends on `object-inspect` any more
+(e.g. after a move to the SDK v2 packages). The code never imports it.
 
 The three prereleases were unpublished from npm, but their git tags are kept so each
 experiment can be inspected or diffed against `main` later:
@@ -77,7 +114,9 @@ experiment can be inspected or diffed against `main` later:
 - Keep `@modelcontextprotocol/sdk` on a range at or above `1.32.0`, the first release
   with the fixes for the HTTP, OAuth, auth and tasks advisories. Dependabot manages it.
 - Do not ship `npm-shrinkwrap.json`; `package-lock.json` stays committed and unpublished.
-- To raise the score further, spike the SDK v2 packages:
+- Keep the direct `object-inspect ~1.13.4` dependency until its gate above opens.
+- If the score is still at 78 after the `object-inspect` workaround has been scanned,
+  spike the SDK v2 packages:
   `@modelcontextprotocol/server` (2.4.0 at the time of writing) depends only on `zod`
   and `@modelcontextprotocol/core` and needs Node 20 or newer;
   `@modelcontextprotocol/server-legacy` is a compatibility layer for v1 code. The
