@@ -123,7 +123,7 @@ jobs:
             dist
             src/version.ts
             package.json
-            npm-shrinkwrap.json
+            package-lock.json
             server.json
             sbom.spdx.json
 
@@ -158,9 +158,9 @@ jobs:
       - name: Clean working tree for artifact overlay
         run: |
           rm -rf dist
-          rm -f src/version.ts package.json npm-shrinkwrap.json server.json sbom.spdx.json
+          rm -f src/version.ts package.json package-lock.json server.json sbom.spdx.json npm-shrinkwrap.json
 
-      # Overwrites package.json, npm-shrinkwrap.json, server.json, src/version.ts and
+      # Overwrites package.json, package-lock.json, server.json, src/version.ts and
       # dist/ with the gates job's bumped, built, tested output. No `overwrite` input
       # here — actions/download-artifact@v8 doesn't have one (warns "Unexpected input(s)"
       # if set); the preceding clean step is what makes this safe.
@@ -174,6 +174,13 @@ jobs:
       # publish credentials. The tree is already built and tested; nothing here needs to run.
       - name: Install
         run: npm ci --ignore-scripts
+
+      # The shrinkwrap is derived here, after the install, because a shrinkwrap in
+      # the tree would take over `npm ci` — and it lists no devDependencies. It is
+      # package-lock.json pruned to the production tree, with every locked version
+      # unchanged, so installs of the published package reproduce what was tested.
+      - name: Generate the production shrinkwrap
+        run: npm run shrinkwrap:generate
 
       # A `files` entry naming a missing file is skipped silently by npm pack, so
       # without this the release would publish a tarball with no SBOM or no
@@ -210,7 +217,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add dist src/version.ts package.json npm-shrinkwrap.json server.json
+          git add dist src/version.ts package.json package-lock.json server.json
           git commit -m "release: v$VERSION"
           git tag "v$VERSION"
 

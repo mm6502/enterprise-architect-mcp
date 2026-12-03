@@ -29,14 +29,18 @@ npm test
 `npm run eval:run` runs the evaluation fixture used by CI; `npm run watch`
 recompiles in the background during development.
 
-## The dependency lockfile is `npm-shrinkwrap.json`
+## The published package ships a production shrinkwrap
 
-The package ships `npm-shrinkwrap.json` instead of `package-lock.json`, so
-`npx` installs the exact dependency tree that CI tested, not whatever the
-semver ranges resolve to on the day. Use npm normally — `npm install` updates
-the shrinkwrap — and never add a `package-lock.json` next to it. The pinned
-tree only moves when the shrinkwrap does, so Dependabot updates are what keep
-it patched.
+`package-lock.json` is the committed lockfile. At release time
+`npm run shrinkwrap:generate` prunes it to the production tree and writes
+`npm-shrinkwrap.json`, which goes into the tarball (it is git-ignored). `npx`
+then installs the exact dependency tree that CI tested instead of re-resolving
+the semver ranges on the day. Development dependencies are left out on purpose:
+Socket scores everything a shrinkwrap names, and tooling such as `jest` and
+`tsx` would otherwise count against the package. Do not keep a generated
+`npm-shrinkwrap.json` in your working copy — npm would prefer it over
+`package-lock.json`. The pinned tree only moves when the lockfile does, so
+Dependabot updates are what keep it patched.
 
 ## The compiled output is committed
 

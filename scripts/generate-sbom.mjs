@@ -96,7 +96,7 @@ function productionDependencies() {
  * a nested path yields `ajv`, not `<parent>/node_modules/ajv`.
  */
 function devOnlyIdentities() {
-  const lock = JSON.parse(readFileSync(join(cwd, "npm-shrinkwrap.json"), "utf8"));
+  const lock = JSON.parse(readFileSync(join(cwd, "package-lock.json"), "utf8"));
   const identities = new Set();
   const marker = "node_modules/";
   for (const [path, entry] of Object.entries(lock.packages ?? {})) {
@@ -173,11 +173,11 @@ if (leaked.length > 0) {
 // root disagreeing with the manifest: the release bump writes both, and the SBOM
 // is built from the lockfile while the tarball's version comes from package.json.
 const manifest = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
-const lock = JSON.parse(readFileSync(join(cwd, "npm-shrinkwrap.json"), "utf8"));
+const lock = JSON.parse(readFileSync(join(cwd, "package-lock.json"), "utf8"));
 const lockRoots = new Set([lock.version, lock.packages?.[""]?.version].filter(Boolean));
 for (const lockVersion of lockRoots) {
   if (lockVersion !== manifest.version) {
-    fail(`npm-shrinkwrap.json is at ${lockVersion} but package.json is at ${manifest.version} — run \`npm install --package-lock-only\` to reconcile them`);
+    fail(`package-lock.json is at ${lockVersion} but package.json is at ${manifest.version} — run \`npm install --package-lock-only\` to reconcile them`);
   }
 }
 
