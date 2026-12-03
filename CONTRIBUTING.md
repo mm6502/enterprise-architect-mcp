@@ -16,7 +16,9 @@ compiler (`@typescript/native`), while the `typescript` package is aliased to
 `@typescript/typescript6`, because ts-jest and typescript-eslint need the
 JavaScript compiler API that TypeScript 7 does not ship. Use `npx tsc6` to
 compare against the TypeScript 6 compiler. Drop the alias once those tools
-support TypeScript 7 directly.
+support TypeScript 7 directly. The `overrides` entry satisfies
+typescript-eslint's optional `@typescript/native` peer, which otherwise makes
+`npm sbom` under npm 10 report an invalid tree.
 
 ```bash
 npm ci
