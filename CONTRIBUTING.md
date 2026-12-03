@@ -6,7 +6,10 @@ most useful contributions are clear bug reports and focused pull requests.
 ## Development setup
 
 Requires Node.js 22 or newer — the server uses the built-in `node:sqlite`
-module.
+module. The server runs on newer Node versions too, but `@types/node` stays on
+the 22 major so the compiler rejects APIs missing from the minimum supported
+runtime. Dependabot is configured to skip major `@types/node` bumps; raise it by
+hand when the `engines` floor moves.
 
 ```bash
 npm ci
