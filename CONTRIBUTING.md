@@ -35,9 +35,13 @@ recompiles in the background during development.
 `npm run shrinkwrap:generate` prunes it to the production tree and writes
 `npm-shrinkwrap.json`, which goes into the tarball (it is git-ignored). `npx`
 then installs the exact dependency tree that CI tested instead of re-resolving
-the semver ranges on the day. Development dependencies are left out on purpose:
-Socket scores everything a shrinkwrap names, and tooling such as `jest` and
-`tsx` would otherwise count against the package. Do not keep a generated
+the semver ranges on the day. Development dependencies are left out on purpose,
+and the release also strips `devDependencies` and `overrides` from the
+`package.json` inside the tarball (`scripts/strip-dev-manifest.mjs`; the
+repository keeps the full manifest): Socket resolves a package's
+devDependencies from their ranges on the day it scans, so tooling such as `jest`
+and `tsx` would otherwise count against the package although no user installs
+it. Do not keep a generated
 `npm-shrinkwrap.json` in your working copy — npm would prefer it over
 `package-lock.json`. The pinned tree only moves when the lockfile does, so
 Dependabot updates are what keep it patched.

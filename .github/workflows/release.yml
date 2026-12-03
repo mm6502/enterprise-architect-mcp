@@ -221,6 +221,11 @@ jobs:
           git commit -m "release: v$VERSION"
           git tag "v$VERSION"
 
+      # After the commit, so the repository keeps its full manifest; only the tarball
+      # npm packs from this working tree gets the lean one (see the script).
+      - name: Strip development metadata from the published manifest
+        run: node scripts/strip-dev-manifest.mjs
+
       - name: Publish to npm
         if: env.RESUME_AFTER_NPM != 'true'
         run: |

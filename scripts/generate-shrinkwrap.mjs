@@ -3,10 +3,9 @@
 //
 // The published tarball ships a shrinkwrap so that `npx` and registry installs
 // get the exact tree CI tested instead of re-resolving semver ranges. A
-// shrinkwrap copied verbatim from package-lock.json also names every
-// development dependency, and Socket scores those too: the install scripts of
-// @parcel/watcher and the eval in @babel/traverse, none of which reach a user,
-// dragged the package score down.
+// shrinkwrap copied verbatim from package-lock.json would also name every
+// development dependency, which no install ever uses: it only bloats the tarball
+// and puts jest/tsx internals in front of anyone auditing it.
 //
 // npm does the pruning itself — a lock-only install against a manifest without
 // devDependencies drops the dev-only entries and keeps every other locked
