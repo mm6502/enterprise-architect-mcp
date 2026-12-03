@@ -63,7 +63,7 @@
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
-    "@types/node": "^22.15.31",
+    "@types/node": "^26.6.11",
     "@types/yargs": "^17.0.33",
     "eslint": "^10.16.0",
     "jest": "^30.5.2",
