@@ -29,6 +29,15 @@ npm test
 `npm run eval:run` runs the evaluation fixture used by CI; `npm run watch`
 recompiles in the background during development.
 
+## The dependency lockfile is `npm-shrinkwrap.json`
+
+The package ships `npm-shrinkwrap.json` instead of `package-lock.json`, so
+`npx` installs the exact dependency tree that CI tested, not whatever the
+semver ranges resolve to on the day. Use npm normally — `npm install` updates
+the shrinkwrap — and never add a `package-lock.json` next to it. The pinned
+tree only moves when the shrinkwrap does, so Dependabot updates are what keep
+it patched.
+
 ## The compiled output is committed
 
 `dist/` is checked in on purpose: `npx` runs the published package straight

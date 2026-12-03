@@ -123,7 +123,7 @@ jobs:
             dist
             src/version.ts
             package.json
-            package-lock.json
+            npm-shrinkwrap.json
             server.json
             sbom.spdx.json
 
@@ -158,9 +158,9 @@ jobs:
       - name: Clean working tree for artifact overlay
         run: |
           rm -rf dist
-          rm -f src/version.ts package.json package-lock.json server.json sbom.spdx.json
+          rm -f src/version.ts package.json npm-shrinkwrap.json server.json sbom.spdx.json
 
-      # Overwrites package.json, package-lock.json, server.json, src/version.ts and
+      # Overwrites package.json, npm-shrinkwrap.json, server.json, src/version.ts and
       # dist/ with the gates job's bumped, built, tested output. No `overwrite` input
       # here — actions/download-artifact@v8 doesn't have one (warns "Unexpected input(s)"
       # if set); the preceding clean step is what makes this safe.
@@ -176,18 +176,21 @@ jobs:
         run: npm ci --ignore-scripts
 
       # A `files` entry naming a missing file is skipped silently by npm pack, so
-      # without this the release would publish a tarball with no SBOM and still
-      # exit 0 — permanently, because a published version cannot be replaced.
-      - name: Assert the tarball ships an accurate SBOM
+      # without this the release would publish a tarball with no SBOM or no
+      # shrinkwrap and still exit 0 — permanently, because a published version
+      # cannot be replaced.
+      - name: Assert the tarball ships an accurate SBOM and the shrinkwrap
         run: |
           set -euo pipefail
           npm pack --dry-run --json --ignore-scripts > tarball.json
           node -e '
             const [pack] = require("./tarball.json");
             const files = new Set(pack.files.map((f) => f.path));
-            if (!files.has("sbom.spdx.json")) {
-              console.error("::error::the tarball does not contain sbom.spdx.json");
-              process.exit(1);
+            for (const required of ["sbom.spdx.json", "npm-shrinkwrap.json"]) {
+              if (!files.has(required)) {
+                console.error(`::error::the tarball does not contain ${required}`);
+                process.exit(1);
+              }
             }
             const sbom = require("./sbom.spdx.json");
             const root = sbom.packages.find((p) => (sbom.documentDescribes ?? []).includes(p.SPDXID));
@@ -207,7 +210,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add dist src/version.ts package.json package-lock.json server.json
+          git add dist src/version.ts package.json npm-shrinkwrap.json server.json
           git commit -m "release: v$VERSION"
           git tag "v$VERSION"
 
