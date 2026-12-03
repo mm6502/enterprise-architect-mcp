@@ -35,5 +35,11 @@ eval/agent-results.json
 # change and could never be compared byte-for-byte.
 sbom.spdx.json
 
+# Generated at release time by scripts/generate-shrinkwrap.mjs: package-lock.json
+# pruned to the production tree and shipped inside the published tarball. Never
+# committed; a copy lying around would be picked over package-lock.json by every
+# local `npm ci`, whose devDependencies it does not list.
+npm-shrinkwrap.json
+
 # Scratch state for one-off eval/agent-campaign.ts runs
 .campaign-tmp/

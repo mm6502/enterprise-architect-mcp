@@ -37,6 +37,11 @@ jobs:
       - name: SBOM
         run: npm run sbom:generate
 
+      # Proves the production-only shrinkwrap can still be derived from the lockfile
+      # (no locked version moves, no dev entry survives) before a release needs it.
+      - name: Shrinkwrap
+        run: npm run shrinkwrap:generate
+
       - name: Eval
         run: npm run eval:run
 
