@@ -29,18 +29,17 @@ npm test
 `npm run eval:run` runs the evaluation fixture used by CI; `npm run watch`
 recompiles in the background during development.
 
-## The published package ships a production shrinkwrap
+## The MCP SDK is pinned
 
-`package-lock.json` is the committed lockfile. At release time
-`npm run shrinkwrap:generate` prunes it to the production tree and writes
-`npm-shrinkwrap.json`, which goes into the tarball (it is git-ignored). `npx`
-then installs the exact dependency tree that CI tested instead of re-resolving
-the semver ranges on the day. Development dependencies are left out on purpose:
-Socket scores everything a shrinkwrap names, and tooling such as `jest` and
-`tsx` would otherwise count against the package. Do not keep a generated
-`npm-shrinkwrap.json` in your working copy — npm would prefer it over
-`package-lock.json`. The pinned tree only moves when the lockfile does, so
-Dependabot updates are what keep it patched.
+`@modelcontextprotocol/sdk` is pinned to an exact version rather than a range,
+and Dependabot does not propose updates to it. The reasoning, and the conditions
+for moving it, are in
+[docs/solutions/tooling-decisions/mcp-sdk-pin-and-upgrade-gate.md](docs/solutions/tooling-decisions/mcp-sdk-pin-and-upgrade-gate.md).
+Do not widen the range or let a lockfile refresh move it without going through
+that gate.
+
+Likewise the package must not ship `npm-shrinkwrap.json`: Socket raises a
+High-severity alert for any package that does.
 
 ## The compiled output is committed
 

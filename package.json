@@ -40,7 +40,6 @@
   },
   "files": [
     "dist",
-    "npm-shrinkwrap.json",
     "sbom.spdx.json"
   ],
   "scripts": {
@@ -48,7 +47,6 @@
     "build": "tsc",
     "lint": "eslint src eslint.config.js",
     "sbom:generate": "node scripts/generate-sbom.mjs",
-    "shrinkwrap:generate": "node scripts/generate-shrinkwrap.mjs",
     "precommit": "npm run build",
     "prepublishOnly": "npm run build && npm test && npm run sbom:generate",
     "watch": "tsc --watch",
@@ -58,7 +56,7 @@
     "eval:agent": "tsx eval/agent-runner-cli.ts"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.30.0",
+    "@modelcontextprotocol/sdk": "1.29.0",
     "fast-xml-parser": "^5.10.1",
     "yargs": "^18.2.0",
     "zod": "^4.6.7"
