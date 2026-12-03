@@ -158,7 +158,7 @@ jobs:
       - name: Clean working tree for artifact overlay
         run: |
           rm -rf dist
-          rm -f src/version.ts package.json package-lock.json server.json sbom.spdx.json npm-shrinkwrap.json
+          rm -f src/version.ts package.json package-lock.json server.json sbom.spdx.json
 
       # Overwrites package.json, package-lock.json, server.json, src/version.ts and
       # dist/ with the gates job's bumped, built, tested output. No `overwrite` input
@@ -175,29 +175,19 @@ jobs:
       - name: Install
         run: npm ci --ignore-scripts
 
-      # The shrinkwrap is derived here, after the install, because a shrinkwrap in
-      # the tree would take over `npm ci` — and it lists no devDependencies. It is
-      # package-lock.json pruned to the production tree, with every locked version
-      # unchanged, so installs of the published package reproduce what was tested.
-      - name: Generate the production shrinkwrap
-        run: npm run shrinkwrap:generate
-
       # A `files` entry naming a missing file is skipped silently by npm pack, so
-      # without this the release would publish a tarball with no SBOM or no
-      # shrinkwrap and still exit 0 — permanently, because a published version
-      # cannot be replaced.
-      - name: Assert the tarball ships an accurate SBOM and the shrinkwrap
+      # without this the release would publish a tarball with no SBOM and still
+      # exit 0 — permanently, because a published version cannot be replaced.
+      - name: Assert the tarball ships an accurate SBOM
         run: |
           set -euo pipefail
           npm pack --dry-run --json --ignore-scripts > tarball.json
           node -e '
             const [pack] = require("./tarball.json");
             const files = new Set(pack.files.map((f) => f.path));
-            for (const required of ["sbom.spdx.json", "npm-shrinkwrap.json"]) {
-              if (!files.has(required)) {
-                console.error(`::error::the tarball does not contain ${required}`);
-                process.exit(1);
-              }
+            if (!files.has("sbom.spdx.json")) {
+              console.error("::error::the tarball does not contain sbom.spdx.json");
+              process.exit(1);
             }
             const sbom = require("./sbom.spdx.json");
             const root = sbom.packages.find((p) => (sbom.documentDescribes ?? []).includes(p.SPDXID));
