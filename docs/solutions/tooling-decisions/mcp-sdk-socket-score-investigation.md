@@ -63,6 +63,15 @@ experiments followed. Measured scores, read after Socket had settled:
 So the 78 ceiling does not come from the SDK 1.x *version*, and nothing cheap lowers
 it. What is untried is leaving SDK 1.x altogether.
 
+The three prereleases were unpublished from npm, but their git tags are kept so each
+experiment can be inspected or diffed against `main` later:
+
+| Tag | Commit | State |
+|---|---|---|
+| `v3.1.2-rc.1` | `525a463` | full `npm-shrinkwrap.json` |
+| `v3.1.2-rc.2` | `324cd5b` | shrinkwrap pruned to the production tree |
+| `v3.1.2-rc.3` | `e210cea` | SDK pinned to 1.29.0, no shrinkwrap |
+
 ## Guidance
 
 - Keep `@modelcontextprotocol/sdk` on a range at or above `1.32.0`, the first release
