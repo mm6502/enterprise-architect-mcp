@@ -29,17 +29,14 @@ npm test
 `npm run eval:run` runs the evaluation fixture used by CI; `npm run watch`
 recompiles in the background during development.
 
-## The MCP SDK is pinned
+## Do not publish a shrinkwrap or pin the MCP SDK to raise the Socket score
 
-`@modelcontextprotocol/sdk` is pinned to an exact version rather than a range,
-and Dependabot does not propose updates to it. The reasoning, and the conditions
-for moving it, are in
-[docs/solutions/tooling-decisions/mcp-sdk-pin-and-upgrade-gate.md](docs/solutions/tooling-decisions/mcp-sdk-pin-and-upgrade-gate.md).
-Do not widen the range or let a lockfile refresh move it without going through
-that gate.
-
-Likewise the package must not ship `npm-shrinkwrap.json`: Socket raises a
-High-severity alert for any package that does.
+The package must not ship `npm-shrinkwrap.json`: Socket raises a High-severity
+alert for any package that does, and it lowered the score. Pinning
+`@modelcontextprotocol/sdk` to an older release did not raise it either and added
+CVE alerts. Both were tried; the measurements and the gate for the next idea (the
+SDK v2 packages) are in
+[docs/solutions/tooling-decisions/mcp-sdk-socket-score-investigation.md](docs/solutions/tooling-decisions/mcp-sdk-socket-score-investigation.md).
 
 ## The compiled output is committed
 
