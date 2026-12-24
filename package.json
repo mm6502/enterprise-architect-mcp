@@ -77,6 +77,8 @@
   "overrides": {
     "glob": "^14.0.6",
     "minimatch": "^11.0.8",
+    "express-rate-limit": "^8.7.2",
+    "hono": "^4.13.26",
     "@typescript-eslint/typescript-estree": {
       "@typescript/native": "$@typescript/native"
     }
